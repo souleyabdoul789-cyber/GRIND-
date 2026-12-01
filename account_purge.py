@@ -11,7 +11,11 @@ from models import (
     LibraryPlaylist, LibraryDocument, LibraryDocumentVote, LibraryDocumentComment, GrindPushToken,
     ClasseDiscussion, ClasseDiscussionMembre, ClasseDiscussionMessage,
     ClasseDiscussionMention, CountryAccessBlock, GrindMediaAsset,
+<<<<<<< HEAD
+    GrindMediaAccessTicket, InvitationClasse,
+=======
     GrindMediaAccessTicket,
+>>>>>>> origin/main
 )
 from models_proviseur import ProviseurCandidature, ProviseurDocument, ProviseurAutorisation, Etablissement
 from library_service import obtenir_playlist_globale
@@ -56,6 +60,12 @@ def purger_compte(db, username: str) -> list[str]:
     discussion_ids = [x[0] for x in db.query(ClasseDiscussion.id).filter(
         ClasseDiscussion.classe_id.in_(owned_class_ids or [-1])
     ).all()]
+<<<<<<< HEAD
+    for classe in db.query(Classe).filter(Classe.id.in_(owned_class_ids or [-1])).all():
+        if getattr(classe, "image_url", None):
+            urls_media.append(classe.image_url)
+=======
+>>>>>>> origin/main
     for discussion in db.query(ClasseDiscussion).filter(ClasseDiscussion.classe_id.in_(owned_class_ids or [-1])).all():
         if discussion.photo_url: urls_media.append(discussion.photo_url)
     discussion_message_ids = [x[0] for x in db.query(ClasseDiscussionMessage.id).filter(
@@ -90,6 +100,14 @@ def purger_compte(db, username: str) -> list[str]:
         ClasseFeuille.classe_id.in_(owned_class_ids or [-1]),
     )).delete(synchronize_session=False)
     db.query(ClasseTableau).filter(ClasseTableau.classe_id.in_(owned_class_ids or [-1])).delete(synchronize_session=False)
+<<<<<<< HEAD
+    db.query(InvitationClasse).filter(or_(
+        InvitationClasse.classe_id.in_(owned_class_ids or [-1]),
+        InvitationClasse.invitant_username == username,
+        InvitationClasse.invite_username == username,
+    )).delete(synchronize_session=False)
+=======
+>>>>>>> origin/main
     db.query(ClasseMembre).filter(or_(
         ClasseMembre.username == username,
         ClasseMembre.classe_id.in_(owned_class_ids or [-1]),
@@ -103,7 +121,21 @@ def purger_compte(db, username: str) -> list[str]:
     )).delete(synchronize_session=False)
     db.query(ClasseFeuille).filter_by(username=username).delete(synchronize_session=False)
     db.query(ClasseMembre).filter_by(username=username).delete(synchronize_session=False)
+<<<<<<< HEAD
+    # Si le compte supprimé était le professeur affecté d'une classe conservée,
+    # le propriétaire reprend immédiatement la fonction pédagogique sans
+    # perdre la propriété ni les autres membres.
+    classes_professeur = db.query(Classe).filter(
+        or_(Classe.enseignant_assigne_username == username, Classe.prof_username == username)
+    ).all()
+    for classe in classes_professeur:
+        if getattr(classe, "enseignant_assigne_username", None) == username:
+            classe.enseignant_assigne_username = None
+        if classe.prof_username == username:
+            classe.prof_username = classe.createur_username
+=======
     db.query(Classe).filter(Classe.prof_username == username).update({Classe.prof_username: None}, synchronize_session=False)
+>>>>>>> origin/main
 
     # Discussions de classes conservées : transfert du rôle owner avant retrait du compte.
     owned_discussions = db.query(ClasseDiscussion).filter(ClasseDiscussion.owner_username == username).all()

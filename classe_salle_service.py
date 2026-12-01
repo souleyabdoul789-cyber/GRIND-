@@ -11,6 +11,33 @@ MAX_MEMBRES_CLASSE = 200
 NB_SIEGES_ELEVES = 9
 
 
+<<<<<<< HEAD
+def professeur_designe(classe):
+    """Professeur officiellement affecté, sans confondre ce rôle avec le propriétaire."""
+    assigne = getattr(classe, "enseignant_assigne_username", None)
+    legacy = getattr(classe, "prof_username", None)
+    return assigne or (legacy if legacy and legacy != classe.createur_username else None)
+
+
+def professeur_de_service(classe, session_connections=None, canal_id=None):
+    """Professeur présent dans la salle ; à défaut, le propriétaire assure l'intérim."""
+    designe = professeur_designe(classe)
+    if designe and isinstance(session_connections, dict) and canal_id is not None:
+        sockets = session_connections.get(canal_id, {}).get(designe)
+        if sockets:
+            return designe
+    return classe.createur_username
+
+
+def professeur_actuel(classe, membres=None):
+    membres = membres if membres is not None else []
+    candidat = professeur_designe(classe)
+    if candidat and any(m.username == candidat for m in membres):
+        return candidat
+    # Sans professeur désigné (ou s'il n'est plus membre), le propriétaire
+    # assure provisoirement la fonction pédagogique sans perdre la propriété.
+    return classe.createur_username
+=======
 def professeur_actuel(classe, membres=None):
     membres = membres if membres is not None else []
     candidat = getattr(classe, "prof_username", None)
@@ -18,6 +45,7 @@ def professeur_actuel(classe, membres=None):
         return candidat
     ancien_prof = next((m.username for m in membres if m.role == "prof"), None)
     return ancien_prof or classe.createur_username
+>>>>>>> origin/main
 
 
 def assurer_prof_et_sieges(db, classe, membres=None):

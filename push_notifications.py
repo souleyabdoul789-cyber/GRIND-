@@ -150,6 +150,13 @@ async def envoyer_notifications_push(db, notifications):
         "like_commentaire": "a aimé ton commentaire",
         "avis_doc": "a évalué un document de ta Library",
         "commentaire_doc": "a commenté un document de ta Library",
+<<<<<<< HEAD
+        "invitation_classe": "t'a invité à rejoindre sa classe",
+        "invitation_professeur": "t'a invité comme professeur dans sa classe",
+        "invitation_acceptee": "a accepté ton invitation de classe",
+        "invitation_refusee": "a refusé ton invitation de classe",
+=======
+>>>>>>> origin/main
     }
 
     classe_ids = {int(n.classe_id) for n in notifications if n.classe_id}

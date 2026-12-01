@@ -15,6 +15,10 @@ from classe_salle_etendue import (
     duree_tableau_securisee, delegation_tableau_active, utc_naive,
     eleve_connecte_dans_salle, raison_fin_delegation,
 )
+<<<<<<< HEAD
+from classe_salle_service import professeur_de_service, professeur_designe
+=======
+>>>>>>> origin/main
 from models import (
     Classe, ClasseMembre, ClasseFeuille, ClasseFeuillePermission, ClasseTableau,
     ClasseDiscussionMembre,
@@ -69,6 +73,34 @@ async def ws_session(
     # même si leurs identifiants numériques coïncident.
     canal_id = -demande_id if classe else demande_id
     await manager.connect_session(canal_id, username, websocket)
+<<<<<<< HEAD
+    if classe:
+        db_presence = SessionLocal()
+        try:
+            classe_presence = db_presence.get(Classe, demande_id)
+            if classe_presence is not None:
+                professeur_assigne = professeur_designe(classe_presence)
+                # L'arrivée du professeur affecté fait passer le bureau de
+                # l'intérim du propriétaire au professeur. Les autres entrées
+                # dans la salle ne doivent pas modifier les rôles.
+                if professeur_assigne and username == professeur_assigne:
+                    owner_membre = db_presence.query(ClasseMembre).filter_by(
+                        classe_id=demande_id, username=classe_presence.createur_username
+                    ).first()
+                    professeur_en_service = professeur_de_service(
+                        classe_presence, manager.session_connections, canal_id
+                    )
+                    await manager.relay(canal_id, username, {
+                        "type": "prof-change",
+                        "nouveau_prof": professeur_en_service,
+                        "ancien_prof": classe_presence.createur_username,
+                        "ancien_prof_siege": owner_membre.siege_index if owner_membre else None,
+                        "owner_username": classe_presence.createur_username,
+                    })
+        finally:
+            db_presence.close()
+=======
+>>>>>>> origin/main
     try:
         while True:
             msg = await websocket.receive_json()
@@ -114,7 +146,11 @@ async def ws_session(
                 if membre is None or classe_obj is None:
                     await websocket.close(code=1008, reason="Accès à la classe révoqué")
                     return
+<<<<<<< HEAD
+                professeur = professeur_de_service(classe_obj, manager.session_connections, canal_id)
+=======
                 professeur = classe_obj.prof_username or classe_obj.createur_username
+>>>>>>> origin/main
 
                 if type_ == "sheet-update":
                     contenu = str(msg.get("contenu") or "")
@@ -206,7 +242,11 @@ async def ws_session(
                     if classe_verrouillee is None:
                         await websocket.send_json({"type": "error", "message": "Classe introuvable."})
                         continue
+<<<<<<< HEAD
+                    professeur = professeur_de_service(classe_verrouillee, manager.session_connections, canal_id)
+=======
                     professeur = classe_verrouillee.prof_username or classe_verrouillee.createur_username
+>>>>>>> origin/main
                     if username != professeur:
                         await websocket.send_json({"type": "error", "message": "Seul le professeur actuel peut inviter un élève au tableau."})
                         continue
@@ -415,6 +455,34 @@ async def ws_session(
 
     except WebSocketDisconnect:
         manager.disconnect_session(canal_id, username)
+<<<<<<< HEAD
+        # Si le professeur désigné quitte la classe réelle, le propriétaire
+        # récupère automatiquement le siège pédagogique sans changer l'affectation.
+        if classe:
+            db_presence = SessionLocal()
+            try:
+                classe_presence = db_presence.get(Classe, demande_id)
+                # Seul le départ du professeur désigné modifie le siège
+                # pédagogique. Le départ d'un élève ne doit jamais rebaptiser
+                # cet élève en professeur dans les fenêtres des autres membres.
+                if classe_presence is not None and professeur_designe(classe_presence) == username:
+                    owner_membre = db_presence.query(ClasseMembre).filter_by(
+                        classe_id=demande_id, username=classe_presence.createur_username
+                    ).first()
+                    professeur_en_service = professeur_de_service(
+                        classe_presence, manager.session_connections, canal_id
+                    )
+                    await manager.relay(canal_id, username, {
+                        "type": "prof-change",
+                        "nouveau_prof": professeur_en_service,
+                        "ancien_prof": username,
+                        "ancien_prof_siege": owner_membre.siege_index if owner_membre else None,
+                        "owner_username": classe_presence.createur_username,
+                    })
+            finally:
+                db_presence.close()
+=======
+>>>>>>> origin/main
         # Un départ capture les derniers contenus confirmés côté serveur, même
         # si le délai de pause côté navigateur n'a pas encore expiré.
         # La déconnexion du professeur révoque également la main temporaire.
@@ -449,7 +517,11 @@ async def ws_session(
                         if derniere_tableau is None or derniere_tableau.contenu != tableau_fin.contenu:
                             db_fin.add(ClasseTableauVersion(
                                 classe_id=demande_id,
+<<<<<<< HEAD
+                                auteur_username=tableau_fin.updated_by or professeur_de_service(classe_fin, manager.session_connections, canal_id),
+=======
                                 auteur_username=tableau_fin.updated_by or (classe_fin.prof_username or classe_fin.createur_username),
+>>>>>>> origin/main
                                 contenu=tableau_fin.contenu,
                             ))
                             db_fin.flush()
@@ -458,7 +530,11 @@ async def ws_session(
                             ).order_by(ClasseTableauVersion.id.desc()).offset(150).all():
                                 db_fin.delete(ancienne)
 
+<<<<<<< HEAD
+                    prof_fin = professeur_de_service(classe_fin, manager.session_connections, canal_id)
+=======
                     prof_fin = classe_fin.prof_username or classe_fin.createur_username
+>>>>>>> origin/main
                     delegation_fin = db_fin.query(ClasseTableauDelegation).filter_by(
                         classe_id=demande_id
                     ).with_for_update().first()

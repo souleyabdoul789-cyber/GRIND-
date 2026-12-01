@@ -21,7 +21,11 @@ from classe_salle_etendue import ClasseTableauDelegation
 from discussion_service import assurer_discussion
 from ws_manager import manager
 from push_notifications import envoyer_notifications_push
+<<<<<<< HEAD
+from classe_salle_service import MAX_MEMBRES_CLASSE, assurer_prof_et_sieges, prochain_siege, professeur_designe
+=======
 from classe_salle_service import MAX_MEMBRES_CLASSE, assurer_prof_et_sieges, prochain_siege
+>>>>>>> origin/main
 
 router = APIRouter()
 
@@ -106,20 +110,44 @@ async def lire_mon_profil(session_token: str, db: Session = Depends(get_db)):
     username = _identite(session_token, db)
     profil = db.get(Profil, username)
     compte = db.get(CompteGrind, username)
+<<<<<<< HEAD
+    type_compte = (getattr(compte, "type_compte", None) or "eleve") if compte else "eleve"
+    profil_professeur = type_compte == "professeur"
+    profil_complet = profil_professeur or bool(
+=======
     profil_complet = bool(
+>>>>>>> origin/main
         profil is not None
         and profil.age is not None
         and bool((profil.pays or "").strip())
         and bool((profil.niveau or "").strip())
     )
+<<<<<<< HEAD
+    try:
+        matieres_professeur = json.loads(getattr(compte, "professeur_matieres", None) or "[]") if profil_professeur else []
+    except (TypeError, ValueError):
+        matieres_professeur = []
+    if not isinstance(matieres_professeur, list):
+        matieres_professeur = []
+=======
+>>>>>>> origin/main
 
     return {
         "username": username,
         "prenom": compte.prenom if compte else None,
         "nom": compte.nom if compte else None,
+<<<<<<< HEAD
+        "type_compte": type_compte,
+        "profil_existe": profil is not None or profil_professeur,
+        "profil_complet": profil_complet,
+        # Pour /moi, l'âge du professeur est visible uniquement par son titulaire.
+        "age": (getattr(compte, "professeur_age", None) if profil_professeur else profil.age if profil else None),
+        "matieres_enseignees": matieres_professeur,
+=======
         "profil_existe": profil is not None,
         "profil_complet": profil_complet,
         "age": profil.age if profil else None,
+>>>>>>> origin/main
         "pays": profil.pays if profil else None,
         "niveau": profil.niveau if profil else None,
         "filiere": profil.filiere if profil else None,
@@ -134,6 +162,19 @@ async def lire_profil_de(username: str, db: Session = Depends(get_db)):
     le profil de son auteur. Rien de sensible dedans (mêmes infos que
     chacun affiche déjà sur son propre profil)."""
     profil = db.get(Profil, username)
+<<<<<<< HEAD
+    compte = db.get(CompteGrind, username)
+    type_compte = (getattr(compte, "type_compte", None) or "eleve") if compte else "eleve"
+    matieres_professeur = []
+    if type_compte == "professeur" and compte is not None:
+        try:
+            matieres_professeur = json.loads(getattr(compte, "professeur_matieres", None) or "[]")
+        except (TypeError, ValueError):
+            matieres_professeur = []
+        if not isinstance(matieres_professeur, list):
+            matieres_professeur = []
+=======
+>>>>>>> origin/main
     candidature = db.query(ProviseurCandidature).filter_by(username=username, statut="approuve").first()
     etablissements_prov = []
     if candidature:
@@ -148,8 +189,15 @@ async def lire_profil_de(username: str, db: Session = Depends(get_db)):
         "proviseur": ({"badge": "Proviseur", "nom_etablissement": candidature.etablissement_declare,
                        "logo_url": candidature.logo_url, "etablissements": etablissements_prov} if candidature else None),
         "sanctionne": sanction_active(db, username) is not None,
+<<<<<<< HEAD
+        "type_compte": type_compte,
+        "profil_existe": profil is not None or type_compte == "professeur",
+        "matieres_enseignees": matieres_professeur,
+        # L'âge (y compris celui des professeurs) n'est jamais exposé publiquement.
+=======
         "profil_existe": profil is not None,
         # L'âge est une donnée personnelle : il n'est jamais exposé par la route publique.
+>>>>>>> origin/main
         "pays": profil.pays if profil else None,
         "niveau": profil.niveau if profil else None,
         "filiere": profil.filiere if profil else None,
@@ -409,9 +457,18 @@ async def lister_mes_classes(session_token: str, db: Session = Depends(get_db)):
             "role": role_classe.get(classe.id, role_discussion.get(discussion.id, "membre")),
             "code_invitation": classe.code_invitation,
             "nb_membres": nb_classes_par_id.get(classe.id, 0),
+<<<<<<< HEAD
+            "prof_actuel": professeur_designe(classe) or classe.createur_username,
+            "enseignant_assigne_username": professeur_designe(classe),
+            "owner_username": classe.createur_username,
+            "est_owner": username == classe.createur_username,
+            "image_url": getattr(classe, "image_url", None),
+            "image_updated_at": classe.image_updated_at.isoformat() if getattr(classe, "image_updated_at", None) else None,
+=======
             "prof_actuel": classe.prof_username or classe.createur_username,
             "owner_username": classe.createur_username,
             "est_owner": username == classe.createur_username,
+>>>>>>> origin/main
             "suspendue": classe.createur_username in sanctions_actives,
             "niveau": classe.niveau, "matiere": classe.matiere, "complement": classe.complement,
             "est_membre_classe": classe.id in membre_classe_ids,
@@ -489,6 +546,12 @@ async def transferer_prof(classe_id: int, data: ClasseTransfererProf, db: Sessio
     ).first()
     if nouveau is None:
         raise HTTPException(status_code=404, detail="Cette personne n'est pas membre de la classe")
+<<<<<<< HEAD
+    compte_nouveau = db.get(CompteGrind, nouveau.username)
+    if compte_nouveau is None or getattr(compte_nouveau, "type_compte", None) != "professeur":
+        raise HTTPException(status_code=400, detail="Le rôle professeur ne peut être transféré qu'à un compte professeur GRIND.")
+=======
+>>>>>>> origin/main
     if nouveau.username == professeur:
         return {"success": True, "nouveau_prof": professeur, "owner_username": classe.createur_username}
 
@@ -513,6 +576,10 @@ async def transferer_prof(classe_id: int, data: ClasseTransfererProf, db: Sessio
         db.delete(delegation)
     # Le propriétaire de la classe ne change jamais lors d'un transfert pédagogique.
     classe.prof_username = data.nouveau_prof
+<<<<<<< HEAD
+    classe.enseignant_assigne_username = data.nouveau_prof if data.nouveau_prof != classe.createur_username else None
+=======
+>>>>>>> origin/main
     db.commit()
     transfert = {
         "nouveau_prof": data.nouveau_prof,

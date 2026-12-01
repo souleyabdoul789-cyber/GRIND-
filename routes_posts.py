@@ -250,6 +250,11 @@ async def creer_post(data: PostCreate, db: Session = Depends(get_db)):
             raise HTTPException(status_code=400, detail="date_limite doit être dans le futur")
 
 
+<<<<<<< HEAD
+    compte_auteur = db.get(CompteGrind, username)
+    type_auteur = "professeur" if getattr(compte_auteur, "type_compte", None) == "professeur" else "eleve"
+=======
+>>>>>>> origin/main
     post = Post(
         auteur_username=username, categorie=data.categorie, contenu=contenu,
         date_limite=date_limite_parsed, statut="ouverte" if data.categorie == "probleme" else "publiee",
@@ -257,7 +262,11 @@ async def creer_post(data: PostCreate, db: Session = Depends(get_db)):
         medias_json=json.dumps(media_items, ensure_ascii=False) if media_items else None,
         document_url=document_url, document_name=document_name, document_title=document_title,
         document_type=document_type, etablissement_id=etablissement_id,
+<<<<<<< HEAD
+        auteur_type="proviseur" if candidature else type_auteur,
+=======
         auteur_type="proviseur" if candidature else "eleve",
+>>>>>>> origin/main
     )
     db.add(post); db.flush()
 
