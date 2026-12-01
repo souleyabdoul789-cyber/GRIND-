@@ -26,10 +26,7 @@ from auth_grind import verifier_session
 from models import ClasseMembre, Classe
 from moderation import sanction_active
 from ws_manager import manager
-<<<<<<< HEAD
 from classe_salle_service import professeur_de_service
-=======
->>>>>>> origin/main
 
 router = APIRouter()
 
@@ -187,11 +184,7 @@ async def moderer_micro_classe(
     classe = db.get(Classe, classe_id)
     if classe is None:
         raise HTTPException(status_code=404, detail="Classe introuvable")
-<<<<<<< HEAD
     professeur = professeur_de_service(classe, manager.session_connections, -classe_id)
-=======
-    professeur = classe.prof_username or classe.createur_username
->>>>>>> origin/main
     if username != professeur:
         raise HTTPException(status_code=403, detail="Seul le professeur actuel peut gérer les micros")
     if cible == username:

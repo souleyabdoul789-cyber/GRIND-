@@ -21,14 +21,10 @@ class CompteGrind(Base):
     gsociety_username = Column(String(64), nullable=False)  # historique conservé ; "__GRIND_NATIVE__" pour les nouveaux comptes
     cgu_version = Column(String(16), nullable=True)  # version des CGU acceptée
     cgu_acceptees_le = Column(DateTime(timezone=True), nullable=True)
-<<<<<<< HEAD
     role = Column(String(16), nullable=True)  # rôles de l'équipe GRIND ; distinct du type de compte
     type_compte = Column(String(16), nullable=True, default="eleve")  # eleve / professeur
     professeur_age = Column(Integer, nullable=True)  # privé ; ne pas exposer dans les profils publics
     professeur_matieres = Column(Text, nullable=True)  # JSON privé des matières enseignées
-=======
-    role = Column(String(16), nullable=True)  # None = élève ; admin / associe / controleur / annonceur / supprimeur
->>>>>>> origin/main
     nom_affiche = Column(String(64), nullable=True)  # surtout pour l'admin (choisi à la première entrée)
     certifie = Column(Integer, nullable=True)  # 1 = badge de certification
     # E-mail : unique par compte. email_verifie : 1 = vérifié ; 0 = inscription récente non vérifiée
@@ -41,12 +37,8 @@ class CompteGrind(Base):
     prenom = Column(String(80), nullable=True)
     nom = Column(String(80), nullable=True)
     google_sub = Column(String(128), nullable=True, unique=True, index=True)
-<<<<<<< HEAD
     pin_hash = Column(String(128), nullable=True)  # hash historique conservé même quand le PIN est désactivé
     pin_active = Column(Integer, nullable=True, default=0)  # 0 par défaut ; activation volontaire dans les réglages
-=======
-    pin_hash = Column(String(128), nullable=True)
->>>>>>> origin/main
     pin_echecs = Column(Integer, nullable=True, default=0)
     pin_bloque_jusqua = Column(DateTime(timezone=True), nullable=True)
     premium_until = Column(DateTime(timezone=True), nullable=True)  # entitlement premium vérifié côté serveur
@@ -108,14 +100,10 @@ class Classe(Base):
     complement = Column(String(40), nullable=True)  # partie libre du nom, contrôlée
     code_invitation = Column(String(32), unique=True, nullable=False, index=True)
     createur_username = Column(String(64), nullable=False)  # propriétaire immuable de la classe
-<<<<<<< HEAD
     prof_username = Column(String(64), nullable=True, index=True)  # enseignant de service / compatibilité historique
     enseignant_assigne_username = Column(String(64), nullable=True, index=True)  # professeur accepté, distinct du propriétaire
     image_url = Column(String(512), nullable=True)
     image_updated_at = Column(DateTime(timezone=True), nullable=True)
-=======
-    prof_username = Column(String(64), nullable=True, index=True)  # enseignant actuel, transférable sans changer le propriétaire
->>>>>>> origin/main
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -131,7 +119,6 @@ class ClasseMembre(Base):
     joined_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
-<<<<<<< HEAD
 class InvitationClasse(Base):
     """Invitation explicite à une classe, avec réponse persistante de la cible."""
     __tablename__ = "classe_invitations"
@@ -150,8 +137,6 @@ class InvitationClasse(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
-=======
->>>>>>> origin/main
 class ClasseFeuille(Base):
     """Feuille personnelle persistante ; privée tant qu’aucune permission n’est accordée."""
     __tablename__ = "classe_feuilles"
@@ -440,11 +425,7 @@ class VerificationEmail(Base):
 
 
 class InscriptionEnAttente(Base):
-<<<<<<< HEAD
     """Inscription isolée jusqu'à la validation e-mail puis au choix du nom public.
-=======
-    """Inscription isolée jusqu'à la validation e-mail, du PIN puis du nom public.
->>>>>>> origin/main
 
     Cette table ne remplace jamais comptes_grind : le véritable username n'est
     créé dans la table des comptes qu'à la dernière étape de l'onboarding.
@@ -461,7 +442,6 @@ class InscriptionEnAttente(Base):
     nom = Column(String(80), nullable=True)
     prenom = Column(String(80), nullable=True)
     google_sub = Column(String(128), nullable=True, unique=True, index=True)
-<<<<<<< HEAD
     type_compte = Column(String(16), nullable=True, default="eleve")
     professeur_age = Column(Integer, nullable=True)
     professeur_matieres = Column(Text, nullable=True)
@@ -469,12 +449,6 @@ class InscriptionEnAttente(Base):
     cgu_acceptees_le = Column(DateTime(timezone=True), nullable=True)
     email_verifie_le = Column(DateTime(timezone=True), nullable=True)
     pin_hash = Column(String(128), nullable=True)  # compatibilité des anciens flux ; non exigé
-=======
-    cgu_version = Column(String(16), nullable=True)
-    cgu_acceptees_le = Column(DateTime(timezone=True), nullable=True)
-    email_verifie_le = Column(DateTime(timezone=True), nullable=True)
-    pin_hash = Column(String(128), nullable=True)
->>>>>>> origin/main
     jeton_hash = Column(String(64), unique=True, nullable=False, index=True)
     code_hash = Column(String(64), nullable=True)
     code_sel = Column(String(32), nullable=True)

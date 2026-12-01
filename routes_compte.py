@@ -14,10 +14,7 @@ import re
 import secrets
 import logging
 import hashlib
-<<<<<<< HEAD
 import json
-=======
->>>>>>> origin/main
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
@@ -94,27 +91,17 @@ def _payload_session(compte: CompteGrind, token: str, db: Session) -> dict:
         and bool((profil.pays or "").strip())
         and bool((profil.niveau or "").strip())
     )
-<<<<<<< HEAD
     type_compte = "proviseur" if candidature else (getattr(compte, "type_compte", None) or "eleve")
-=======
->>>>>>> origin/main
     return {
         "success": True,
         "session_token": token,
         "username": compte.username,
         "role": compte.role,
         "nom_affiche": compte.nom_affiche,
-<<<<<<< HEAD
         "type_compte": type_compte,
         "proviseur_statut": candidature.statut if candidature else None,
         # Les enseignants ont un onboarding professionnel séparé du questionnaire élève.
         "profil_complet": True if candidature or type_compte == "professeur" else profil_complet,
-=======
-        "type_compte": "proviseur" if candidature else "eleve",
-        "proviseur_statut": candidature.statut if candidature else None,
-        # L'état d'onboarding vient de la base : il ne dépend jamais du navigateur.
-        "profil_complet": True if candidature else profil_complet,
->>>>>>> origin/main
     }
 
 
@@ -143,11 +130,7 @@ def _flux_actif(db: Session, jeton: str):
     return flux
 
 
-<<<<<<< HEAD
 def _inscription_active(db: Session, jeton: str) -> InscriptionEnAttente:
-=======
-def _inscription_active(db: Session, jeton: str, pin_requis: bool = False) -> InscriptionEnAttente:
->>>>>>> origin/main
     # Verrouille le flux pendant les étapes sensibles : évite qu'un même jeton
     # finalise deux comptes simultanément sur les bases MySQL de production.
     flux = db.query(InscriptionEnAttente).filter(
@@ -157,13 +140,8 @@ def _inscription_active(db: Session, jeton: str, pin_requis: bool = False) -> In
         _erreur(400, "inscription_expiree", MESSAGE_FLUX_PERIME)
     if not flux.email_verifie_le:
         _erreur(403, "email_non_verifie", "Vérifie d'abord ton adresse e-mail.")
-<<<<<<< HEAD
     # Compatibilité : les anciennes versions peuvent encore configurer un PIN
     # pendant l'inscription, mais les nouvelles versions passent directement au pseudo.
-=======
-    if pin_requis and not flux.pin_hash:
-        _erreur(403, "pin_requis", "Configure d'abord ton PIN de sécurité à 4 chiffres.")
->>>>>>> origin/main
     return flux
 
 
@@ -174,11 +152,8 @@ def _nom_profil_occupe(db: Session, pseudo: str) -> bool:
 def _creer_inscription_en_attente(
     db: Session, *, email: str, canon: str, password_hash: str,
     nom: str | None, prenom: str | None, ip: str,
-<<<<<<< HEAD
     type_compte: str = "eleve", professeur_age: int | None = None,
     professeur_matieres: list[str] | None = None,
-=======
->>>>>>> origin/main
 ):
     """Crée atomiquement le brouillon d'inscription et son code e-mail."""
     maintenant = vf.maintenant()
@@ -186,11 +161,8 @@ def _creer_inscription_en_attente(
     flux = InscriptionEnAttente(
         objet="inscription", username=None, email=email, email_canonique=canon,
         password_hash=password_hash, nom=nom, prenom=prenom,
-<<<<<<< HEAD
         type_compte=type_compte, professeur_age=professeur_age,
         professeur_matieres=json.dumps(professeur_matieres or [], ensure_ascii=False),
-=======
->>>>>>> origin/main
         cgu_version=CGU_VERSION, cgu_acceptees_le=maintenant,
         jeton_hash=vf.empreinte_jeton(jeton), tentatives=0, nb_envois=0,
         flux_expire_le=maintenant + timedelta(minutes=vf.DUREE_FLUX_MIN),
@@ -229,7 +201,6 @@ def _suggestions_nom_profil(base: str, db: Session, limite: int = 5) -> list[str
     return candidats
 
 
-<<<<<<< HEAD
 def _valider_type_professeur(type_compte: str, age, matieres):
     type_compte = (type_compte or "eleve").strip().lower()
     if type_compte not in {"eleve", "professeur"}:
@@ -261,8 +232,6 @@ def _valider_type_professeur(type_compte: str, age, matieres):
     return type_compte, age_valide, nettoyees
 
 
-=======
->>>>>>> origin/main
 # ------------------------------------------------------------------ catalogue scolaire (public)
 
 @router.get("/api/scolaire/catalogue")
@@ -279,12 +248,9 @@ async def signup(data: CompteGrindSignup, request: Request, taches: BackgroundTa
         _erreur(429, "trop_de_demandes", "Trop d'inscriptions depuis cette connexion. Réessaie dans une heure.")
     _verifier_mail_configure()
 
-<<<<<<< HEAD
     type_compte, professeur_age, professeur_matieres = _valider_type_professeur(
         data.type_compte, data.age, data.matieres_enseignees
     )
-=======
->>>>>>> origin/main
     # Compatibilité ascendante : les anciennes versions peuvent encore envoyer un
     # username dans le premier formulaire. Le nouveau parcours n'en envoie plus.
     pseudo_ancien = (data.username or "").strip()
@@ -319,14 +285,10 @@ async def signup(data: CompteGrindSignup, request: Request, taches: BackgroundTa
             username=pseudo, password_hash=hacher_mot_de_passe(data.password),
             gsociety_username="__GRIND_NATIVE__", cgu_version=CGU_VERSION,
             cgu_acceptees_le=datetime.now(timezone.utc), email=email,
-<<<<<<< HEAD
             email_canonique=canon, email_verifie=0, prenom=prenom, nom=nom,
             type_compte=type_compte, professeur_age=professeur_age,
             professeur_matieres=json.dumps(professeur_matieres, ensure_ascii=False),
             pin_active=0, bienvenue_vue=0,
-=======
-            email_canonique=canon, email_verifie=0, prenom=prenom, nom=nom, bienvenue_vue=0,
->>>>>>> origin/main
         )
         db.add(compte)
         db.commit()
@@ -336,13 +298,8 @@ async def signup(data: CompteGrindSignup, request: Request, taches: BackgroundTa
         taches.add_task(_envoyer_code, email, code, "inscription")
         return {"verification_requise": True, "email_masque": masquer_email(email), "jeton_verification": jeton}
 
-<<<<<<< HEAD
     # Nouveau parcours : aucune ligne comptes_grind ni aucun username public
     # n'existent avant la vérification e-mail et le choix du nom de profil.
-=======
-    # Nouveau parcours : aucune ligne comptes_grind et aucun username public n'existent
-    # avant que l'adresse soit vérifiée, que le PIN soit configuré et que le pseudo soit choisi.
->>>>>>> origin/main
     try:
         email = valider_email(data.email)
         valider_mot_de_passe(data.password)
@@ -371,12 +328,8 @@ async def signup(data: CompteGrindSignup, request: Request, taches: BackgroundTa
 
     flux, jeton, code = _creer_inscription_en_attente(
         db, email=email, canon=canon, password_hash=hacher_mot_de_passe(data.password),
-<<<<<<< HEAD
         nom=nom, prenom=prenom, ip=ip, type_compte=type_compte,
         professeur_age=professeur_age, professeur_matieres=professeur_matieres,
-=======
-        nom=nom, prenom=prenom, ip=ip,
->>>>>>> origin/main
     )
     taches.add_task(_envoyer_code, email, code, "inscription")
     return {"verification_requise": True, "email_masque": masquer_email(email), "jeton_verification": jeton, "inscription_en_attente": True}
@@ -417,12 +370,8 @@ async def verifier_le_code(data: VerifierCode, request: Request, db: Session = D
         oublier(f"verif:{ip}")
         return {
             "inscription_en_attente": True,
-<<<<<<< HEAD
             "etape": "nom_profil",
             "type_compte": getattr(flux, "type_compte", None) or "eleve",
-=======
-            "etape": "pin_securite",
->>>>>>> origin/main
             "jeton_inscription": data.jeton_verification,
             "email_masque": masquer_email(flux.email),
         }
@@ -468,11 +417,7 @@ async def renvoyer_le_code(data: JetonVerification, request: Request, taches: Ba
     return {"success": True, "attente_secondes": vf.ATTENTE_RENVOI_S, "email_masque": masquer_email(flux.email)}
 
 
-<<<<<<< HEAD
 # ------------------------------------------------------------------ finalisation de l'inscription : nom de profil
-=======
-# ------------------------------------------------------------------ fin de l'inscription : PIN puis nom de profil
->>>>>>> origin/main
 
 @router.post("/api/compte/inscription/pin")
 async def configurer_pin_inscription(data: InscriptionPinRequest, db: Session = Depends(get_db)):
@@ -485,21 +430,14 @@ async def configurer_pin_inscription(data: InscriptionPinRequest, db: Session = 
     if flux.pin_hash:
         return {"success": True, "deja_configure": True}
     flux.pin_hash = hacher_mot_de_passe(pin)
-<<<<<<< HEAD
     # Les nouveaux comptes ne subissent pas de verrou PIN après l'inscription.
-=======
->>>>>>> origin/main
     db.commit()
     return {"success": True, "etape": "nom_profil"}
 
 
 @router.post("/api/compte/inscription/nom-profil/disponibilite")
 async def verifier_disponibilite_nom_profil(data: NomProfilInscriptionRequest, db: Session = Depends(get_db)):
-<<<<<<< HEAD
     flux = _inscription_active(db, data.jeton_inscription)
-=======
-    flux = _inscription_active(db, data.jeton_inscription, pin_requis=True)
->>>>>>> origin/main
     if not autoriser(f"nom-profil-check:{flux.id}", 45, 60):
         _erreur(429, "trop_de_verifications", "Tu effectues trop de vérifications. Patiente un instant.")
     brut = (data.username or "").strip()
@@ -524,11 +462,7 @@ async def verifier_disponibilite_nom_profil(data: NomProfilInscriptionRequest, d
 
 @router.post("/api/compte/inscription/nom-profil/finaliser")
 async def finaliser_nom_profil_inscription(data: NomProfilInscriptionRequest, db: Session = Depends(get_db)):
-<<<<<<< HEAD
     flux = _inscription_active(db, data.jeton_inscription)
-=======
-    flux = _inscription_active(db, data.jeton_inscription, pin_requis=True)
->>>>>>> origin/main
     if not autoriser(f"nom-profil-final:{flux.id}", 10, 600):
         _erreur(429, "trop_de_validations", "Trop de tentatives. Attends quelques minutes avant de réessayer.")
     try:
@@ -556,15 +490,11 @@ async def finaliser_nom_profil_inscription(data: NomProfilInscriptionRequest, db
         prenom=flux.prenom,
         nom=flux.nom,
         google_sub=flux.google_sub,
-<<<<<<< HEAD
         type_compte=getattr(flux, "type_compte", None) or "eleve",
         professeur_age=getattr(flux, "professeur_age", None),
         professeur_matieres=getattr(flux, "professeur_matieres", None),
         pin_hash=flux.pin_hash,  # hash historique conservé, même si le PIN est désactivé
         pin_active=0,
-=======
-        pin_hash=flux.pin_hash,
->>>>>>> origin/main
         pin_echecs=0,
         pin_bloque_jusqua=None,
         bienvenue_vue=0,
@@ -770,12 +700,9 @@ async def connexion_google(data: GoogleAuthRequest, db: Session = Depends(get_db
                     valider_mot_de_passe(data.password)
                 except ErreurValidation as erreur:
                     _erreur(400, "validation", str(erreur))
-<<<<<<< HEAD
                 google_type, google_age, google_matieres = _valider_type_professeur(
                     data.type_compte, data.age, data.matieres_enseignees
                 )
-=======
->>>>>>> origin/main
                 db.query(InscriptionEnAttente).filter(
                     (InscriptionEnAttente.email_canonique == canon) | (InscriptionEnAttente.google_sub == sub)
                 ).delete(synchronize_session=False)
@@ -785,11 +712,8 @@ async def connexion_google(data: GoogleAuthRequest, db: Session = Depends(get_db
                     objet="inscription", username=None, email=email, email_canonique=canon,
                     password_hash=hacher_mot_de_passe(data.password),
                     prenom=prenom_google or None, nom=nom_google or None, google_sub=sub,
-<<<<<<< HEAD
                     type_compte=google_type, professeur_age=google_age,
                     professeur_matieres=json.dumps(google_matieres, ensure_ascii=False),
-=======
->>>>>>> origin/main
                     cgu_version=CGU_VERSION, cgu_acceptees_le=maintenant,
                     email_verifie_le=maintenant, pin_hash=None,
                     jeton_hash=vf.empreinte_jeton(jeton), tentatives=0, nb_envois=0,
@@ -800,12 +724,8 @@ async def connexion_google(data: GoogleAuthRequest, db: Session = Depends(get_db
                 db.commit()
                 return {
                     "inscription_en_attente": True,
-<<<<<<< HEAD
                     "etape": "nom_profil",
                     "type_compte": google_type,
-=======
-                    "etape": "pin_securite",
->>>>>>> origin/main
                     "jeton_inscription": jeton,
                     "email_masque": masquer_email(email),
                 }
@@ -839,11 +759,8 @@ async def connexion_google(data: GoogleAuthRequest, db: Session = Depends(get_db
                 prenom=prenom_google or None,
                 nom=nom_google or None,
                 google_sub=sub,
-<<<<<<< HEAD
                 type_compte="eleve",
                 pin_active=0,
-=======
->>>>>>> origin/main
                 bienvenue_vue=0,
             )
             db.add(compte)

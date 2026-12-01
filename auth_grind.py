@@ -65,15 +65,9 @@ def verifier_session(token: str, db: Session, autoriser_proviseur: bool = False,
     compte = db.get(CompteGrind, session.username)
     if compte is None:
         return None
-<<<<<<< HEAD
     # Le hash historique reste stocké, mais la barrière n'est appliquée que si
     # le titulaire a activé explicitement son PIN dans les réglages.
     if compte.pin_hash and bool(getattr(compte, "pin_active", 0)) and not ignorer_pin:
-=======
-    # Un PIN configuré est exigé à la connexion et au moins toutes les 48 h.
-    # Les seules routes qui ignorent cette barrière sont les routes PIN elles-mêmes.
-    if compte.pin_hash and not ignorer_pin:
->>>>>>> origin/main
         pin_valide_le = session.pin_verifie_le
         if pin_valide_le is None:
             return None

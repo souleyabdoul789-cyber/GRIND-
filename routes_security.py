@@ -40,27 +40,18 @@ async def pin_status(data: SessionRequest, db: Session = Depends(get_db)):
     username = _session(data.session_token, db, ignorer_pin=True)
     compte = db.get(CompteGrind, username)
     session = db.query(GrindSession).filter_by(token_hash=hashlib.sha256(data.session_token.encode()).hexdigest()).first()
-<<<<<<< HEAD
     configured = compte.pin_hash is not None
     enabled = bool(getattr(compte, "pin_active", 0))
     if not enabled:
         return {"configured": configured, "enabled": False, "required": False, "remaining_hours": 0, "remaining_seconds": 0}
     if not configured:
         return {"configured": False, "enabled": True, "required": True, "remaining_hours": 0}
-=======
-    if compte.pin_hash is None:
-        return {"configured": False, "required": True, "remaining_hours": 0}
->>>>>>> origin/main
     checked = session.pin_verifie_le
     if checked and checked.tzinfo is None:
         checked = checked.replace(tzinfo=timezone.utc)
     remaining_seconds = max(0, int((checked + timedelta(hours=DUREE_PIN_HEURES) - datetime.now(timezone.utc)).total_seconds())) if checked else 0
     remaining = remaining_seconds // 3600
-<<<<<<< HEAD
     return {"configured": True, "enabled": True, "required": checked is None or remaining_seconds <= 0,
-=======
-    return {"configured": True, "required": checked is None or remaining_seconds <= 0,
->>>>>>> origin/main
             "remaining_hours": remaining, "remaining_seconds": remaining_seconds,
             "locked_until": compte.pin_bloque_jusqua.isoformat() if compte.pin_bloque_jusqua else None}
 
@@ -75,10 +66,7 @@ async def pin_configurer(data: PinRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail="Un PIN existe déjà. Utilise la procédure de réinitialisation.")
     session = db.query(GrindSession).filter_by(token_hash=hashlib.sha256(data.session_token.encode()).hexdigest()).first()
     compte.pin_hash = hacher_mot_de_passe(data.pin)
-<<<<<<< HEAD
     compte.pin_active = 1
-=======
->>>>>>> origin/main
     compte.pin_echecs = 0
     compte.pin_bloque_jusqua = None
     session.pin_verifie_le = datetime.now(timezone.utc)
@@ -86,7 +74,6 @@ async def pin_configurer(data: PinRequest, db: Session = Depends(get_db)):
     return {"success": True, "required": False}
 
 
-<<<<<<< HEAD
 @router.post("/api/security/pin/activer")
 async def pin_activer(data: dict, db: Session = Depends(get_db)):
     username = _session(data.get("session_token", ""), db, ignorer_pin=True)
@@ -119,21 +106,14 @@ async def pin_desactiver(data: dict, db: Session = Depends(get_db)):
     return {"success": True, "configured": bool(compte.pin_hash), "enabled": False, "required": False}
 
 
-=======
->>>>>>> origin/main
 @router.post("/api/security/pin/verifier")
 async def pin_verifier(data: PinRequest, db: Session = Depends(get_db)):
     username = _session(data.session_token, db, ignorer_pin=True)
     if not _pin_valide(data.pin):
         raise HTTPException(status_code=400, detail="Le PIN doit contenir exactement 4 chiffres.")
     compte = db.get(CompteGrind, username)
-<<<<<<< HEAD
     if not compte.pin_hash or not bool(getattr(compte, "pin_active", 0)):
         raise HTTPException(status_code=409, detail="Le PIN n'est pas activé sur ce compte.")
-=======
-    if not compte.pin_hash:
-        raise HTTPException(status_code=409, detail="Aucun PIN n'est configuré.")
->>>>>>> origin/main
     now = datetime.now(timezone.utc)
     blocked = compte.pin_bloque_jusqua
     if blocked and blocked.tzinfo is None:
@@ -165,10 +145,7 @@ async def pin_reinitialiser(data: PinResetRequest, db: Session = Depends(get_db)
     if not verifier_mot_de_passe(data.password, compte.password_hash):
         raise HTTPException(status_code=401, detail="Mot de passe incorrect.")
     compte.pin_hash = hacher_mot_de_passe(data.nouveau_pin)
-<<<<<<< HEAD
     compte.pin_active = 1
-=======
->>>>>>> origin/main
     compte.pin_echecs = 0
     compte.pin_bloque_jusqua = None
     now = datetime.now(timezone.utc)

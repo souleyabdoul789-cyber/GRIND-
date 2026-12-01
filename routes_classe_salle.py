@@ -8,11 +8,7 @@ from database import get_db
 from models import (
     Classe, ClasseMembre, ClasseFeuille, ClasseFeuillePermission, ClasseTableau,
 )
-<<<<<<< HEAD
 from classe_salle_service import assurer_prof_et_sieges, professeur_de_service, professeur_designe
-=======
-from classe_salle_service import assurer_prof_et_sieges
->>>>>>> origin/main
 from classe_salle_etendue import (
     ClasseFeuilleVersion, ClasseTableauVersion, ClasseTableauDelegation,
     delegation_tableau_active, eleve_connecte_dans_salle, utc_naive,
@@ -47,7 +43,6 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
         feuille = ClasseFeuille(classe_id=classe_id, username=username, contenu="")
         db.add(feuille)
 
-<<<<<<< HEAD
     professeur_assigne = professeur_designe(classe)
     # Cette requête est faite pendant l'entrée dans la salle, avant que le
     # WebSocket du nouvel arrivant soit nécessairement enregistré. Un professeur
@@ -62,11 +57,6 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
     tableau = db.get(ClasseTableau, classe_id)
     if tableau is None:
         tableau = ClasseTableau(classe_id=classe_id, contenu="", updated_by=professeur)
-=======
-    tableau = db.get(ClasseTableau, classe_id)
-    if tableau is None:
-        tableau = ClasseTableau(classe_id=classe_id, contenu="", updated_by=classe.prof_username or classe.createur_username)
->>>>>>> origin/main
         db.add(tableau)
 
     permissions_donnees = db.query(ClasseFeuillePermission).filter_by(
@@ -90,11 +80,7 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
         classe_id=classe_id
     ).with_for_update().first()
     if delegation is not None:
-<<<<<<< HEAD
         professeur_actuel = professeur
-=======
-        professeur_actuel = classe.prof_username or classe.createur_username
->>>>>>> origin/main
         expiration = delegation.invitation_expire_at if delegation.statut == "invite" else delegation.expire_at
         expiration = utc_naive(expiration) if expiration else None
         professeur_connecte = eleve_connecte_dans_salle(
@@ -119,7 +105,6 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
                     "expire_at": delegation.invitation_expire_at.isoformat() if delegation.invitation_expire_at else None,
                 }
 
-<<<<<<< HEAD
     membres_payload = []
     siege_owner = next((m.siege_index for m in membres if m.username == classe.createur_username), None)
     siege_prof = next((m.siege_index for m in membres if professeur_assigne and m.username == professeur_assigne), None)
@@ -136,13 +121,10 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
             "micro_autorise": m.micro_autorise is None or bool(m.micro_autorise),
         })
     ma_place = next((m["siege_index"] for m in membres_payload if m["username"] == username), None)
-=======
->>>>>>> origin/main
     db.commit()
     return {
         "classe_id": classe_id,
         "owner_username": classe.createur_username,
-<<<<<<< HEAD
         "prof_username": professeur,
         "professeur_assigne_username": professeur_assigne,
         "enseignant_present": professeur == professeur_assigne if professeur_assigne else False,
@@ -152,16 +134,6 @@ async def obtenir_etat_salle(classe_id: int, session_token: str, db: Session = D
         "image_updated_at": classe.image_updated_at.isoformat() if getattr(classe, "image_updated_at", None) else None,
         "ma_place": ma_place,
         "membres": membres_payload,
-=======
-        "prof_username": classe.prof_username or classe.createur_username,
-        "est_owner": username == classe.createur_username,
-        "est_prof": username == (classe.prof_username or classe.createur_username),
-        "ma_place": membre.siege_index,
-        "membres": [
-            {"username": m.username, "role": m.role, "siege_index": m.siege_index, "micro_autorise": m.micro_autorise is None or bool(m.micro_autorise)}
-            for m in membres
-        ],
->>>>>>> origin/main
         "ma_feuille": feuille.contenu or "",
         "mes_viewers": viewers,
         "feuilles_autorisees": feuilles_partagees,
@@ -325,11 +297,7 @@ async def restaurer_version_historique_salle(
         return {"success": True, "contenu": feuille.contenu}
 
     if type_contenu == "tableau":
-<<<<<<< HEAD
         professeur = professeur_de_service(classe, manager.session_connections, -classe_id)
-=======
-        professeur = classe.prof_username or classe.createur_username
->>>>>>> origin/main
         delegation = db.query(ClasseTableauDelegation).filter_by(
             classe_id=classe_id
         ).with_for_update().first()

@@ -6,11 +6,7 @@ from typing import Any, Optional
 
 
 class CompteGrindSignup(BaseModel):
-<<<<<<< HEAD
     # Nouveau client : username absent jusqu'à la validation e-mail et au choix du nom de profil.
-=======
-    # Nouveau client : username absent jusqu'à la validation du PIN.
->>>>>>> origin/main
     # Client historique : username reste accepté pour compatibilité ascendante.
     username: Optional[str] = None
     email: str
@@ -18,12 +14,9 @@ class CompteGrindSignup(BaseModel):
     cgu_acceptees: bool = False
     nom: Optional[str] = None
     prenom: Optional[str] = None
-<<<<<<< HEAD
     type_compte: str = "eleve"
     age: Optional[int] = None
     matieres_enseignees: Optional[list[str]] = None
-=======
->>>>>>> origin/main
 
 
 class CompteGrindLogin(BaseModel):
@@ -336,12 +329,9 @@ class GoogleAuthRequest(BaseModel):
     username: Optional[str] = None
     password: Optional[str] = None
     cgu_acceptees: bool = False
-<<<<<<< HEAD
     type_compte: str = "eleve"
     age: Optional[int] = None
     matieres_enseignees: Optional[list[str]] = None
-=======
->>>>>>> origin/main
 
 
 class PinRequest(BaseModel):

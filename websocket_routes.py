@@ -15,10 +15,7 @@ from classe_salle_etendue import (
     duree_tableau_securisee, delegation_tableau_active, utc_naive,
     eleve_connecte_dans_salle, raison_fin_delegation,
 )
-<<<<<<< HEAD
 from classe_salle_service import professeur_de_service, professeur_designe
-=======
->>>>>>> origin/main
 from models import (
     Classe, ClasseMembre, ClasseFeuille, ClasseFeuillePermission, ClasseTableau,
     ClasseDiscussionMembre,
@@ -73,7 +70,6 @@ async def ws_session(
     # même si leurs identifiants numériques coïncident.
     canal_id = -demande_id if classe else demande_id
     await manager.connect_session(canal_id, username, websocket)
-<<<<<<< HEAD
     if classe:
         db_presence = SessionLocal()
         try:
@@ -99,8 +95,6 @@ async def ws_session(
                     })
         finally:
             db_presence.close()
-=======
->>>>>>> origin/main
     try:
         while True:
             msg = await websocket.receive_json()
@@ -146,11 +140,7 @@ async def ws_session(
                 if membre is None or classe_obj is None:
                     await websocket.close(code=1008, reason="Accès à la classe révoqué")
                     return
-<<<<<<< HEAD
                 professeur = professeur_de_service(classe_obj, manager.session_connections, canal_id)
-=======
-                professeur = classe_obj.prof_username or classe_obj.createur_username
->>>>>>> origin/main
 
                 if type_ == "sheet-update":
                     contenu = str(msg.get("contenu") or "")
@@ -242,11 +232,7 @@ async def ws_session(
                     if classe_verrouillee is None:
                         await websocket.send_json({"type": "error", "message": "Classe introuvable."})
                         continue
-<<<<<<< HEAD
                     professeur = professeur_de_service(classe_verrouillee, manager.session_connections, canal_id)
-=======
-                    professeur = classe_verrouillee.prof_username or classe_verrouillee.createur_username
->>>>>>> origin/main
                     if username != professeur:
                         await websocket.send_json({"type": "error", "message": "Seul le professeur actuel peut inviter un élève au tableau."})
                         continue
@@ -455,7 +441,6 @@ async def ws_session(
 
     except WebSocketDisconnect:
         manager.disconnect_session(canal_id, username)
-<<<<<<< HEAD
         # Si le professeur désigné quitte la classe réelle, le propriétaire
         # récupère automatiquement le siège pédagogique sans changer l'affectation.
         if classe:
@@ -481,8 +466,6 @@ async def ws_session(
                     })
             finally:
                 db_presence.close()
-=======
->>>>>>> origin/main
         # Un départ capture les derniers contenus confirmés côté serveur, même
         # si le délai de pause côté navigateur n'a pas encore expiré.
         # La déconnexion du professeur révoque également la main temporaire.
@@ -517,11 +500,7 @@ async def ws_session(
                         if derniere_tableau is None or derniere_tableau.contenu != tableau_fin.contenu:
                             db_fin.add(ClasseTableauVersion(
                                 classe_id=demande_id,
-<<<<<<< HEAD
                                 auteur_username=tableau_fin.updated_by or professeur_de_service(classe_fin, manager.session_connections, canal_id),
-=======
-                                auteur_username=tableau_fin.updated_by or (classe_fin.prof_username or classe_fin.createur_username),
->>>>>>> origin/main
                                 contenu=tableau_fin.contenu,
                             ))
                             db_fin.flush()
@@ -530,11 +509,7 @@ async def ws_session(
                             ).order_by(ClasseTableauVersion.id.desc()).offset(150).all():
                                 db_fin.delete(ancienne)
 
-<<<<<<< HEAD
                     prof_fin = professeur_de_service(classe_fin, manager.session_connections, canal_id)
-=======
-                    prof_fin = classe_fin.prof_username or classe_fin.createur_username
->>>>>>> origin/main
                     delegation_fin = db_fin.query(ClasseTableauDelegation).filter_by(
                         classe_id=demande_id
                     ).with_for_update().first()

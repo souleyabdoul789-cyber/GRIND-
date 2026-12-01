@@ -28,10 +28,7 @@ from routes_library import router as router_library
 from routes_access import router as router_access, detecter_pays
 from routes_discussion import router as router_discussion
 from routes_push import router as router_push
-<<<<<<< HEAD
 from routes_professeurs import router as router_professeurs
-=======
->>>>>>> origin/main
 from models import CountryAccessBlock
 
 # Enregistre les hooks de nettoyage des médias publics après suppression confirmée.
@@ -105,10 +102,7 @@ app.include_router(router_library)
 app.include_router(router_access)
 app.include_router(router_discussion)
 app.include_router(router_push)
-<<<<<<< HEAD
 app.include_router(router_professeurs)
-=======
->>>>>>> origin/main
 
 
 @app.on_event("startup")
