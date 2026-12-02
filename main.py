@@ -29,6 +29,7 @@ from routes_access import router as router_access, detecter_pays
 from routes_discussion import router as router_discussion
 from routes_push import router as router_push
 from routes_professeurs import router as router_professeurs
+from routes_test_bootstrap import router as router_test_bootstrap
 from models import CountryAccessBlock
 
 # Enregistre les hooks de nettoyage des médias publics après suppression confirmée.
@@ -45,7 +46,7 @@ async def bloquer_pays_suspendus(request: Request, call_next):
     chemin = request.url.path
     chemins_autorises = {
         "/api/health", "/api/country-access", "/api/compte/login",
-        "/api/compte/logout", "/api/moderation/moi",
+        "/api/compte/logout", "/api/moderation/moi", "/api/test/bootstrap",
     }
     acces_securite = chemin.startswith("/api/security/pin/")
     gestion_pays_admin = chemin.startswith("/api/admin/countries")
@@ -66,7 +67,6 @@ async def bloquer_pays_suspendus(request: Request, call_next):
 # le frontend est également un défaut sûr : en cas d'oubli de la variable Render,
 # toutes les requêtes navigateur ne doivent pas échouer silencieusement en CORS.
 _origines_defaut = [
-    "https://grind-school-7agz.onrender.com",
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "https://localhost",  # origine locale du WebView Capacitor Android
@@ -103,6 +103,7 @@ app.include_router(router_access)
 app.include_router(router_discussion)
 app.include_router(router_push)
 app.include_router(router_professeurs)
+app.include_router(router_test_bootstrap)
 
 
 @app.on_event("startup")
