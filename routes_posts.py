@@ -49,7 +49,7 @@ def _identite(session_token: str, db: Session) -> str:
 
 def _creer_notifications_mentions(texte: str, acteur: str, post_id: int, db: Session, commentaire_id=None):
     """Résout les @identifiants connus, sans notifier l'auteur lui-même."""
-    mentions = {m.lower() for m in re.findall(r"(?<![A-Za-z0-9._-])@([A-Za-z0-9][A-Za-z0-9._-]{1,22}[A-Za-z0-9])(?![A-Za-z0-9_-])", texte or "")}
+    mentions = {m.lower() for m in re.findall(r"(?<![A-Za-z0-9._-])@([A-Za-z0-9][A-Za-z0-9._-]{1,22}[A-Za-z0-9])(?![A-Za-z0-9._-])", texte or "")}
     if not mentions:
         return
     comptes = db.query(CompteGrind).all()
