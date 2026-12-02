@@ -174,7 +174,7 @@ async def rechercher_utilisateurs_classe(
     if not _est_gestionnaire(username, classe):
         raise HTTPException(status_code=403, detail="Tu ne peux pas rechercher des invités pour cette classe.")
 
-    terme = " ".join((q or "").split()).strip()[:64]
+    terme = " ".join((q or "").split()).strip().lstrip("@")[:64]
     query = db.query(CompteGrind).filter(
         or_(
             CompteGrind.type_compte.is_(None),
@@ -183,12 +183,15 @@ async def rechercher_utilisateurs_classe(
         func.lower(CompteGrind.username) != username.lower(),
     )
     if terme:
-        like = f"%{terme}%"
-        query = query.filter(or_(
-            CompteGrind.username.ilike(like),
-            CompteGrind.prenom.ilike(like),
-            CompteGrind.nom.ilike(like),
-        ))
+        # Chaque partie d'un nom complet peut correspondre au prénom, au nom
+        # ou au nom de profil, sans obliger l'utilisateur à connaître le format.
+        for mot in terme.split():
+            like = f"%{mot}%"
+            query = query.filter(or_(
+                CompteGrind.username.ilike(like),
+                CompteGrind.prenom.ilike(like),
+                CompteGrind.nom.ilike(like),
+            ))
 
     candidats = query.order_by(CompteGrind.username.asc()).limit(30).all()
     membres = {
