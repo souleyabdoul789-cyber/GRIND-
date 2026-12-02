@@ -277,6 +277,8 @@ class AvatarConfig(Base):
     gants = Column(String(32), nullable=True)
     peau = Column(String(9), default="#e8c4a0")
     couleur_cheveux = Column(String(9), default="#2a2a35")
+    # Emplacements additionnels : collier, visage, boucles, poignet et sac.
+    accessoires_json = Column(Text, nullable=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

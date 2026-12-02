@@ -8,6 +8,7 @@ pourrait poser un item verrouillé en appelant l'API directement,
 contournant complètement le futur système de monnaie G.
 """
 
+import json
 import re
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,7 +18,7 @@ from sqlalchemy.orm import Session
 from database import get_db
 from auth_grind import verifier_session
 from models import AvatarConfig, AvatarDeblocage
-from avatar_catalogue import CATALOGUE, CATEGORIES_OBLIGATOIRES, CATEGORIES_OPTIONNELLES, item_existe, item_est_gratuit
+from avatar_catalogue import CATALOGUE, CATEGORIES_OBLIGATOIRES, CATEGORIES_OPTIONNELLES, CATEGORIES_ACCESSOIRES, item_existe, item_est_gratuit
 
 router = APIRouter()
 
@@ -36,6 +37,8 @@ class AvatarUpdate(BaseModel):
     chapeau: Optional[str] = None
     lunettes: Optional[str] = None
     gants: Optional[str] = None
+    # None = ancien client (ne pas toucher aux extras déjà équipés) ; {} = les retirer.
+    accessoires: Optional[dict[str, Optional[str]]] = None
 
     @field_validator("peau", "couleur_cheveux")
     @classmethod
@@ -60,6 +63,20 @@ def _est_debloque(db: Session, username: str, item_id: str) -> bool:
     ).first() is not None
 
 
+def _charger_accessoires(config: AvatarConfig) -> dict:
+    try:
+        valeur = json.loads(getattr(config, "accessoires_json", None) or "{}")
+        if not isinstance(valeur, dict):
+            return {}
+        return {
+            str(slot): str(item_id)
+            for slot, item_id in valeur.items()
+            if slot in CATEGORIES_ACCESSOIRES and isinstance(item_id, str)
+        }
+    except (TypeError, ValueError):
+        return {}
+
+
 def _serialiser(config: AvatarConfig) -> dict:
     """Renvoie toujours une config complète et valide, même pour d'anciennes
     lignes de la base (colonnes ajoutées après coup = NULL, ou genre stocké
@@ -81,12 +98,17 @@ def _serialiser(config: AvatarConfig) -> dict:
         "couleur_aura": config.couleur_aura or "brand",
         "peau": config.peau or "#e8c4a0",
         "couleur_cheveux": config.couleur_cheveux or "#2a2a35",
+        "accessoires": _charger_accessoires(config),
     }
 
 
 @router.get("/api/avatar/catalogue")
 async def obtenir_catalogue():
-    return {"catalogue": CATALOGUE}
+    return {
+        "catalogue": CATALOGUE,
+        "total": len(CATALOGUE),
+        "nouveaux_accessoires": sum(1 for item in CATALOGUE if item.get("nouveau")),
+    }
 
 
 @router.get("/api/avatar/moi")
@@ -140,6 +162,20 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
         if not _est_debloque(db, username, item_id):
             raise HTTPException(status_code=403, detail=f"Objet verrouillé, pas encore débloqué: {item_id}")
 
+    accessoires_a_enregistrer = None
+    if data.accessoires is not None:
+        accessoires_a_enregistrer = {}
+        for slot, item_id in data.accessoires.items():
+            if slot not in CATEGORIES_ACCESSOIRES:
+                raise HTTPException(status_code=400, detail=f"Catégorie d'accessoire inconnue: {slot}")
+            if item_id is None:
+                continue
+            if not item_existe(item_id, slot):
+                raise HTTPException(status_code=400, detail=f"Accessoire invalide pour {slot}: {item_id}")
+            if not _est_debloque(db, username, item_id):
+                raise HTTPException(status_code=403, detail=f"Accessoire non débloqué: {item_id}")
+            accessoires_a_enregistrer[slot] = item_id
+
     config = db.get(AvatarConfig, username)
     if config is None:
         config = AvatarConfig(username=username)
@@ -157,6 +193,8 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
     config.chaussures = data.chaussures
     config.peau = data.peau
     config.couleur_cheveux = data.couleur_cheveux
+    if accessoires_a_enregistrer is not None:
+        config.accessoires_json = json.dumps(accessoires_a_enregistrer, ensure_ascii=False, separators=(",", ":"))
     db.commit()
 
     return {"success": True, "config": _serialiser(config)}
