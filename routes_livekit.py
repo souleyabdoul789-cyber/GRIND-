@@ -38,6 +38,33 @@ DUREE_JETON_SECONDES = 600  # 10 min : limite l’usage d’un ancien jeton apr�
 MAX_PARTICIPANTS_VOCAL = 10
 VERSION_SALLE_VOCALE = "v2"  # nouveau nom pour appliquer RoomConfiguration aux salles créées auparavant
 
+
+def _livekit_websocket_url() -> str:
+    """Retourne une URL ws(s) utilisable directement par Room.connect."""
+    url = (LIVEKIT_URL or "").strip().rstrip("/")
+    if not url:
+        raise HTTPException(status_code=503, detail="Adresse du serveur audio absente")
+    if url.startswith("https://"):
+        return "wss://" + url[len("https://"):]
+    if url.startswith("http://"):
+        return "ws://" + url[len("http://"):]
+    if url.startswith(("wss://", "ws://")):
+        return url
+    if "://" not in url:
+        return "wss://" + url
+    raise HTTPException(status_code=503, detail="Adresse du serveur audio invalide")
+
+
+def _livekit_http_base() -> str:
+    """Convertit l'URL LiveKit en HTTP(S) pour les appels Twirp serveur."""
+    url = _livekit_websocket_url()
+    if url.startswith("wss://"):
+        return "https://" + url[len("wss://"):]
+    if url.startswith("ws://"):
+        return "http://" + url[len("ws://"):]
+    raise HTTPException(status_code=503, detail="Adresse du serveur audio invalide")
+
+
 def nom_salle_vocale_classe(classe_id: int) -> str:
     return f"classe-{classe_id}-vocal-{VERSION_SALLE_VOCALE}"
 
@@ -95,7 +122,7 @@ async def obtenir_jeton_livekit(data: LiveKitTokenRequest, db: Session = Depends
     }
     jeton = jwt.encode(charge, LIVEKIT_API_SECRET, algorithm="HS256")
 
-    return {"token": jeton, "url": LIVEKIT_URL, "room": salle}
+    return {"token": jeton, "url": _livekit_websocket_url(), "room": salle}
 
 
 def _jeton_admin_livekit(salle: str) -> str:
@@ -113,7 +140,7 @@ def _jeton_admin_livekit(salle: str) -> str:
 
 async def _lister_participants_vocal(salle: str) -> list[dict]:
     """Interroge LiveKit directement ; une salle pas encore créée est vide."""
-    base = LIVEKIT_URL.replace("wss://", "https://", 1).replace("ws://", "http://", 1).rstrip("/")
+    base = _livekit_http_base()
     endpoint = f"{base}/twirp/livekit.RoomService/ListParticipants"
     try:
         async with httpx.AsyncClient(timeout=8) as client:
@@ -195,7 +222,7 @@ async def moderer_micro_classe(
     if not all([LIVEKIT_API_KEY, LIVEKIT_API_SECRET, LIVEKIT_URL]):
         raise HTTPException(status_code=503, detail="La modération audio LiveKit n'est pas configurée")
 
-    base = LIVEKIT_URL.replace("wss://", "https://", 1).replace("ws://", "http://", 1).rstrip("/")
+    base = _livekit_http_base()
     endpoint = f"{base}/twirp/livekit.RoomService/UpdateParticipant"
     permission = {
         "canSubscribe": True,
