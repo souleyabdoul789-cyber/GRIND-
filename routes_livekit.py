@@ -14,9 +14,11 @@ qui ne donne accès qu'à LA classe dont il est membre.
 """
 
 import os
+import re
 import time
 import jwt
 import httpx
+from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -74,6 +76,18 @@ class LiveKitTokenRequest(BaseModel):
     classe_id: int
 
 
+class LiveKitClientDiagnostic(BaseModel):
+    session_token: str
+    classe_id: int
+    phase: str
+    error_name: str = ""
+    error_message: str = ""
+    error_reason: str = ""
+    error_status: int | None = None
+    url_origin: str = ""
+    sdk_version: str = ""
+
+
 class LiveKitModerationRequest(BaseModel):
     session_token: str
     mute: bool
@@ -121,8 +135,63 @@ async def obtenir_jeton_livekit(data: LiveKitTokenRequest, db: Session = Depends
         },
     }
     jeton = jwt.encode(charge, LIVEKIT_API_SECRET, algorithm="HS256")
+    url_client = _livekit_websocket_url()
+    parsed_url = urlsplit(url_client)
+    hote = parsed_url.hostname or "invalid-host"
+    print(
+        f"[LIVEKIT_TOKEN_ISSUED] class={data.classe_id} room={salle} "
+        f"host={hote} scheme={parsed_url.scheme} "
+        f"can_publish={charge['video']['canPublish']} ttl={DUREE_JETON_SECONDES}",
+        flush=True,
+    )
 
-    return {"token": jeton, "url": _livekit_websocket_url(), "room": salle}
+    return {"token": jeton, "url": url_client, "room": salle}
+
+
+@router.post("/api/livekit/client-diagnostic")
+async def enregistrer_diagnostic_livekit(
+    data: LiveKitClientDiagnostic, db: Session = Depends(get_db)
+):
+    username = verifier_session(data.session_token, db)
+    if username is None:
+        raise HTTPException(status_code=401, detail="Session GRIND invalide ou expirée")
+
+    membre = db.query(ClasseMembre.id).filter_by(
+        classe_id=data.classe_id, username=username
+    ).first()
+    if membre is None:
+        raise HTTPException(status_code=403, detail="Tu ne fais pas partie de cette classe")
+
+    phases_autorisees = {
+        "class-state", "class-websocket", "token", "room-connect", "room-disconnected"
+    }
+    phase = str(data.phase or "").lower()
+    if phase not in phases_autorisees:
+        phase = "other"
+
+    nom_erreur = re.sub(r"[^a-zA-Z0-9_.-]", "", str(data.error_name or ""))[:80]
+    raison = re.sub(r"[^a-zA-Z0-9_.-]", "", str(data.error_reason or ""))[:100]
+    message = re.sub(r"\\s+", " ", str(data.error_message or "")).strip()
+    message = re.sub(r"(?i)(access[_ -]?token|session[_ -]?token|authorization|api[_ -]?secret|credential)\\s*[:=]\\s*[^ ,;]+", r"\\1=[redacted]", message)
+    message = re.sub(r"(?i)(wss?|https?)://[^ ]+", "[url]", message)[:240]
+
+    try:
+        parsed_origin = urlsplit(str(data.url_origin or ""))
+        hote = parsed_origin.hostname or ""
+        scheme = parsed_origin.scheme if parsed_origin.scheme in {"wss", "ws", "https", "http"} else ""
+    except ValueError:
+        hote, scheme = "", ""
+    hote = re.sub(r"[^a-zA-Z0-9.-]", "", hote)[:120]
+    sdk = re.sub(r"[^a-zA-Z0-9@._+-]", "", str(data.sdk_version or ""))[:60]
+
+    print(
+        f"[LIVEKIT_CLIENT_DIAGNOSTIC] class={data.classe_id} phase={phase} "
+        f"name={nom_erreur or '-'} reason={raison or '-'} status={data.error_status} "
+        f"host={hote or '-'} scheme={scheme or '-'} sdk={sdk or '-'} "
+        f"message={message or '-'}",
+        flush=True,
+    )
+    return {"success": True}
 
 
 def _jeton_admin_livekit(salle: str) -> str:
