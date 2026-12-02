@@ -141,9 +141,8 @@ async def lire_mon_profil(session_token: str, db: Session = Depends(get_db)):
 
 @router.get("/api/profil/de/{username}")
 async def lire_profil_de(username: str, db: Session = Depends(get_db)):
-    """Public — nécessaire pour qu'un pseudo cliqué dans le fil ouvre
-    le profil de son auteur. Rien de sensible dedans (mêmes infos que
-    chacun affiche déjà sur son propre profil)."""
+    """Public — nécessaire pour qu'un pseudo cliqué dans le fil ouvre le profil de son auteur.
+    L'âge et l'adresse e-mail ne sont jamais inclus dans cette réponse."""
     profil = db.get(Profil, username)
     compte = db.get(CompteGrind, username)
     type_compte = (getattr(compte, "type_compte", None) or "eleve") if compte else "eleve"

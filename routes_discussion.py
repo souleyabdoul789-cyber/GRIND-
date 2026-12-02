@@ -871,7 +871,7 @@ async def envoyer_message(classe_id: int, data: dict, background_tasks: Backgrou
 
     destinataires = []
     usernames_mentionnes = set()
-    pseudos = list(dict.fromkeys(pseudo.lower() for pseudo in re.findall(r"(?<![A-Za-z0-9_])@([A-Za-z_]{3,24})", contenu)))
+    pseudos = list(dict.fromkeys(pseudo.lower() for pseudo in re.findall(r"(?<![A-Za-z0-9._-])@([A-Za-z0-9][A-Za-z0-9._-]{1,22}[A-Za-z0-9])(?![A-Za-z0-9_-])", contenu)))
     comptes_mentionnes = db.query(CompteGrind).filter(func.lower(CompteGrind.username).in_(pseudos)).all() if pseudos else []
     comptes_par_pseudo = {compte.username.lower(): compte for compte in comptes_mentionnes}
     membres_cibles = db.query(ClasseDiscussionMembre.username).filter(

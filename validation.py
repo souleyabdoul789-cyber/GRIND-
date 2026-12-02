@@ -11,7 +11,7 @@ from scolaire import ErreurValidation
 
 # ------------------------------------------------------------------ pseudo
 
-_PSEUDO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{1,22}[A-Za-z0-9]$")
+_PSEUDO = re.compile(r"^[A-Za-z][A-Za-z_]{1,22}[A-Za-z]$")
 
 
 def valider_pseudo(texte: str) -> str:
@@ -19,9 +19,9 @@ def valider_pseudo(texte: str) -> str:
     if not (3 <= len(pseudo) <= 24):
         raise ErreurValidation("Le pseudo doit faire entre 3 et 24 caractères.")
     if not _PSEUDO.match(pseudo):
-        raise ErreurValidation("Le pseudo ne peut contenir que des lettres, des chiffres et . _ - (sans commencer ni finir par un symbole).")
-    if re.search(r"[._-]{2,}", pseudo):
-        raise ErreurValidation("Le pseudo ne peut pas contenir deux symboles de suite.")
+        raise ErreurValidation("Le nouveau nom de profil doit contenir uniquement des lettres et des underscores, commencer et finir par une lettre.")
+    if "__" in pseudo:
+        raise ErreurValidation("Le nom de profil ne peut pas contenir deux underscores consécutifs.")
     if pseudo.isdigit():
         raise ErreurValidation("Le pseudo doit contenir des lettres.")
     return pseudo
