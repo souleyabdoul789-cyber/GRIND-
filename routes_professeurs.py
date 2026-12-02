@@ -164,6 +164,60 @@ async def rechercher_professeurs(
     return {"professeurs": rows}
 
 
+@router.get("/api/classes/{classe_id}/utilisateurs/recherche")
+async def rechercher_utilisateurs_classe(
+    classe_id: int, session_token: str, q: str = "", db: Session = Depends(get_db),
+):
+    """Répertoire de comptes visible uniquement par les gestionnaires de la classe."""
+    username = _identite(session_token, db)
+    classe = _classe(classe_id, db)
+    if not _est_gestionnaire(username, classe):
+        raise HTTPException(status_code=403, detail="Tu ne peux pas rechercher des invités pour cette classe.")
+
+    terme = " ".join((q or "").split()).strip()[:64]
+    query = db.query(CompteGrind).filter(
+        or_(
+            CompteGrind.type_compte.is_(None),
+            CompteGrind.type_compte.in_(("eleve", "professeur")),
+        ),
+        func.lower(CompteGrind.username) != username.lower(),
+    )
+    if terme:
+        like = f"%{terme}%"
+        query = query.filter(or_(
+            CompteGrind.username.ilike(like),
+            CompteGrind.prenom.ilike(like),
+            CompteGrind.nom.ilike(like),
+        ))
+
+    candidats = query.order_by(CompteGrind.username.asc()).limit(30).all()
+    membres = {
+        ligne[0] for ligne in db.query(ClasseMembre.username)
+        .filter_by(classe_id=classe.id).all()
+    }
+    invitations = {
+        ligne.invite_username: ligne
+        for ligne in db.query(InvitationClasse).filter_by(
+            classe_id=classe.id, statut="en_attente",
+        ).all()
+    }
+
+    utilisateurs = []
+    for compte in candidats:
+        invitation = invitations.get(compte.username)
+        est_membre = compte.username in membres
+        utilisateurs.append({
+            "username": compte.username,
+            "nom": _nom_compte(compte),
+            "type_compte": getattr(compte, "type_compte", None) or "eleve",
+            "statut": "deja_membre" if est_membre else ("deja_invite" if invitation else "disponible"),
+            "invitation_id": invitation.id if invitation and not est_membre else None,
+            "invitation_type": invitation.type if invitation and not est_membre else None,
+            "matieres": _matieres_prof(compte) if getattr(compte, "type_compte", None) == "professeur" else [],
+        })
+    return {"utilisateurs": utilisateurs}
+
+
 # ------------------------------------------------------------- invitations
 
 @router.post("/api/classes/{classe_id}/professeur/inviter")
