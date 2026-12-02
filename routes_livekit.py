@@ -171,8 +171,8 @@ async def enregistrer_diagnostic_livekit(
 
     nom_erreur = re.sub(r"[^a-zA-Z0-9_.-]", "", str(data.error_name or ""))[:80]
     raison = re.sub(r"[^a-zA-Z0-9_.-]", "", str(data.error_reason or ""))[:100]
-    message = re.sub(r"\\s+", " ", str(data.error_message or "")).strip()
-    message = re.sub(r"(?i)(access[_ -]?token|session[_ -]?token|authorization|api[_ -]?secret|credential)\\s*[:=]\\s*[^ ,;]+", r"\\1=[redacted]", message)
+    message = re.sub(r"\s+", " ", str(data.error_message or "")).strip()
+    message = re.sub(r"(?i)(access[_ -]?token|session[_ -]?token|authorization|api[_ -]?secret|credential)\s*[:=]\s*[^ ,;]+", r"\1=[redacted]", message)
     message = re.sub(r"(?i)(wss?|https?)://[^ ]+", "[url]", message)[:240]
 
     try:
