@@ -10,7 +10,7 @@ contournant complètement le futur système de monnaie G.
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
@@ -100,7 +100,10 @@ def _serialiser(config: AvatarConfig) -> dict:
         "peau": config.peau or "#e8c4a0",
         "couleur_cheveux": config.couleur_cheveux or "#2a2a35",
         "accessoires": _charger_accessoires(config),
-        "updated_at": config.updated_at.isoformat() if config.updated_at else None,
+        "updated_at": (
+            config.updated_at.replace(tzinfo=config.updated_at.tzinfo or timezone.utc).isoformat()
+            if config.updated_at else None
+        ),
     }
 
 
@@ -197,9 +200,18 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
     config.couleur_cheveux = data.couleur_cheveux
     if accessoires_a_enregistrer is not None:
         config.accessoires_json = json.dumps(accessoires_a_enregistrer, ensure_ascii=False, separators=(",", ":"))
-    # Horodatage à précision Python : permet aux autres appareils de détecter
-    # même deux équipements successifs dans la même seconde.
-    config.updated_at = datetime.now(timezone.utc)
+    # La colonne DATETIME MySQL peut être stockée à la seconde (sans fraction).
+    # On force donc une révision strictement croissante même si deux sauvegardes
+    # arrivent dans la même seconde ou si l'horloge avance peu entre elles.
+    revision = datetime.now(timezone.utc).replace(microsecond=0)
+    precedente = config.updated_at
+    if precedente is not None:
+        if precedente.tzinfo is None:
+            precedente = precedente.replace(tzinfo=timezone.utc)
+        precedente = precedente.replace(microsecond=0)
+        if revision <= precedente:
+            revision = precedente + timedelta(seconds=1)
+    config.updated_at = revision
     db.commit()
 
     return {"success": True, "config": _serialiser(config)}
