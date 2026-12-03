@@ -10,6 +10,7 @@ contournant complètement le futur système de monnaie G.
 
 import json
 import re
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
@@ -99,6 +100,7 @@ def _serialiser(config: AvatarConfig) -> dict:
         "peau": config.peau or "#e8c4a0",
         "couleur_cheveux": config.couleur_cheveux or "#2a2a35",
         "accessoires": _charger_accessoires(config),
+        "updated_at": config.updated_at.isoformat() if config.updated_at else None,
     }
 
 
@@ -195,6 +197,9 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
     config.couleur_cheveux = data.couleur_cheveux
     if accessoires_a_enregistrer is not None:
         config.accessoires_json = json.dumps(accessoires_a_enregistrer, ensure_ascii=False, separators=(",", ":"))
+    # Horodatage à précision Python : permet aux autres appareils de détecter
+    # même deux équipements successifs dans la même seconde.
+    config.updated_at = datetime.now(timezone.utc)
     db.commit()
 
     return {"success": True, "config": _serialiser(config)}
