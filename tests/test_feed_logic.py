@@ -140,10 +140,10 @@ async def test_avatar_batch_lookup_returns_current_configs_and_missing_users(db)
     db.add(AvatarConfig(
         username="student_one",
         genre="genre_garcon",
-        accessoires_json='{"chapeau":"chapeau_couronne"}',
+        accessoires_json='{"sac":"sac_dos"}',
     ))
     db.commit()
 
     result = await obtenir_plusieurs_avatars(["student_one", "student_two"], db)
-    assert result["avatars"]["student_one"]["accessoires"] == {"chapeau": "chapeau_couronne"}
+    assert result["avatars"]["student_one"]["accessoires"] == {"sac": "sac_dos"}
     assert result["avatars"]["student_two"] is None
