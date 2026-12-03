@@ -284,7 +284,7 @@ async def lister_annonces(data: SessionRequest, db: Session = Depends(get_db)):
 
 @router.post("/api/admin/apercu")
 async def apercu(data: SessionRequest, db: Session = Depends(get_db)):
-    _, role = _acteur(data.session_token)
+    _, role = _acteur(data.session_token, db)
     droits = PERMISSIONS.get(role, set())
     # Ne jamais exposer les statistiques d'autres services à un rôle spécialisé.
     return {
