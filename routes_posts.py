@@ -345,8 +345,8 @@ async def lister_posts(
         query = query.filter(Post.categorie == categorie)
 
     if limit is not None:
-        if limit < 1 or limit > 100:
-            raise HTTPException(status_code=400, detail="La limite de pagination doit être comprise entre 1 et 100.")
+        if limit < 1 or limit > 200:
+            raise HTTPException(status_code=400, detail="La limite de pagination doit être comprise entre 1 et 200.")
         if before_id is not None:
             query = query.filter(Post.id < before_id)
         lignes = query.order_by(Post.id.desc()).limit(limit + 1).all()
