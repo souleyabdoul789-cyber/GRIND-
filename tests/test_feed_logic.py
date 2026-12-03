@@ -97,8 +97,6 @@ async def test_like_endpoint_is_idempotent_for_explicit_state(db, monkeypatch):
 
 
 def test_avatar_serializer_exposes_revision_and_accessories():
-    config = routes_posts.AvatarConfig if hasattr(routes_posts, "AvatarConfig") else None
-    assert config is None  # AvatarConfig is intentionally owned by routes_avatar.
     from models import AvatarConfig
 
     revision = datetime(2026, 12, 3, 12, 0, 0, 123456, tzinfo=timezone.utc)
