@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 import routes_posts
 from database import Base
 from models import Post, PostLike, PostCommentaire
-from routes_avatar import _revision_avatar_suivante, _serialiser as serialiser_avatar
+from routes_avatar import _revision_avatar_suivante, _serialiser as serialiser_avatar, obtenir_plusieurs_avatars
 from schemas import LikeToggle
 
 
@@ -132,3 +132,18 @@ def test_avatar_serializer_exposes_revision_and_accessories():
 def test_avatar_revision_is_monotonic_at_second_precision():
     previous = datetime(2099, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
     assert _revision_avatar_suivante(previous) == datetime(2099, 1, 1, 0, 0, 1, tzinfo=timezone.utc)
+
+@pytest.mark.asyncio
+async def test_avatar_batch_lookup_returns_current_configs_and_missing_users(db):
+    from models import AvatarConfig
+
+    db.add(AvatarConfig(
+        username="student_one",
+        genre="genre_garcon",
+        accessoires_json='{"chapeau":"chapeau_couronne"}',
+    ))
+    db.commit()
+
+    result = await obtenir_plusieurs_avatars(["student_one", "student_two"], db)
+    assert result["avatars"]["student_one"]["accessoires"] == {"chapeau": "chapeau_couronne"}
+    assert result["avatars"]["student_two"] is None
