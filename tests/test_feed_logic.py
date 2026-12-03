@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 import routes_posts
 from database import Base
 from models import Post, PostLike, PostCommentaire
-from routes_avatar import _serialiser as serialiser_avatar
+from routes_avatar import _revision_avatar_suivante, _serialiser as serialiser_avatar
 from schemas import LikeToggle
 
 
@@ -128,3 +128,7 @@ def test_avatar_serializer_exposes_revision_and_accessories():
     result = serialiser_avatar(avatar)
     assert result["accessoires"] == {"collier": "collier_medaille", "sac": "sac_dos"}
     assert result["updated_at"] == revision.isoformat()
+
+def test_avatar_revision_is_monotonic_at_second_precision():
+    previous = datetime(2099, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+    assert _revision_avatar_suivante(previous) == datetime(2099, 1, 1, 0, 0, 1, tzinfo=timezone.utc)
