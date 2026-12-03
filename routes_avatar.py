@@ -12,7 +12,7 @@ import json
 import re
 from datetime import datetime, timezone, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
@@ -152,6 +152,25 @@ async def obtenir_avatar_de(username: str, db: Session = Depends(get_db)):
     if config is None:
         return {"config": None}
     return {"config": _serialiser(config)}
+
+
+@router.get("/api/avatar/plusieurs")
+async def obtenir_plusieurs_avatars(
+    usernames: list[str] = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+):
+    """Charge en un seul aller-retour les avatars publics nécessaires à une vue."""
+    uniques = list(dict.fromkeys((username or "").strip() for username in usernames if username))
+    if not uniques or len(uniques) > 100:
+        raise HTTPException(status_code=400, detail="La requête doit contenir entre 1 et 100 identifiants.")
+    if any(not re.fullmatch(r"[A-Za-z_]{3,24}", username) for username in uniques):
+        raise HTTPException(status_code=400, detail="Un identifiant de profil est invalide.")
+
+    configs = db.query(AvatarConfig).filter(AvatarConfig.username.in_(uniques)).all()
+    par_username = {config.username: _serialiser(config) for config in configs}
+    return {
+        "avatars": {username: par_username.get(username) for username in uniques}
+    }
 
 
 @router.post("/api/avatar")
