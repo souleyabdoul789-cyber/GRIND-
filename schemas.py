@@ -108,6 +108,9 @@ class CommentaireCreate(BaseModel):
 
 class LikeToggle(BaseModel):
     session_token: str
+    # Intention explicite et idempotente pour les clients récents.
+    # None conserve le comportement toggle des versions historiques.
+    aime: Optional[bool] = None
 
 
 class ResoudrePost(BaseModel):
