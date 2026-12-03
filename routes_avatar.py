@@ -78,6 +78,18 @@ def _charger_accessoires(config: AvatarConfig) -> dict:
         return {}
 
 
+def _revision_avatar_suivante(precedente: datetime | None) -> datetime:
+    """Révision UTC strictement croissante, compatible DATETIME MySQL sans fractions."""
+    revision = datetime.now(timezone.utc).replace(microsecond=0)
+    if precedente is not None:
+        if precedente.tzinfo is None:
+            precedente = precedente.replace(tzinfo=timezone.utc)
+        precedente = precedente.replace(microsecond=0)
+        if revision <= precedente:
+            revision = precedente + timedelta(seconds=1)
+    return revision
+
+
 def _serialiser(config: AvatarConfig) -> dict:
     """Renvoie toujours une config complète et valide, même pour d'anciennes
     lignes de la base (colonnes ajoutées après coup = NULL, ou genre stocké
@@ -200,18 +212,7 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
     config.couleur_cheveux = data.couleur_cheveux
     if accessoires_a_enregistrer is not None:
         config.accessoires_json = json.dumps(accessoires_a_enregistrer, ensure_ascii=False, separators=(",", ":"))
-    # La colonne DATETIME MySQL peut être stockée à la seconde (sans fraction).
-    # On force donc une révision strictement croissante même si deux sauvegardes
-    # arrivent dans la même seconde ou si l'horloge avance peu entre elles.
-    revision = datetime.now(timezone.utc).replace(microsecond=0)
-    precedente = config.updated_at
-    if precedente is not None:
-        if precedente.tzinfo is None:
-            precedente = precedente.replace(tzinfo=timezone.utc)
-        precedente = precedente.replace(microsecond=0)
-        if revision <= precedente:
-            revision = precedente + timedelta(seconds=1)
-    config.updated_at = revision
+    config.updated_at = _revision_avatar_suivante(config.updated_at)
     db.commit()
 
     return {"success": True, "config": _serialiser(config)}
