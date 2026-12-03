@@ -10,8 +10,9 @@ contournant complètement le futur système de monnaie G.
 
 import json
 import re
+from datetime import datetime, timezone, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
@@ -77,6 +78,18 @@ def _charger_accessoires(config: AvatarConfig) -> dict:
         return {}
 
 
+def _revision_avatar_suivante(precedente: datetime | None) -> datetime:
+    """Révision UTC strictement croissante, compatible DATETIME MySQL sans fractions."""
+    revision = datetime.now(timezone.utc).replace(microsecond=0)
+    if precedente is not None:
+        if precedente.tzinfo is None:
+            precedente = precedente.replace(tzinfo=timezone.utc)
+        precedente = precedente.replace(microsecond=0)
+        if revision <= precedente:
+            revision = precedente + timedelta(seconds=1)
+    return revision
+
+
 def _serialiser(config: AvatarConfig) -> dict:
     """Renvoie toujours une config complète et valide, même pour d'anciennes
     lignes de la base (colonnes ajoutées après coup = NULL, ou genre stocké
@@ -99,6 +112,10 @@ def _serialiser(config: AvatarConfig) -> dict:
         "peau": config.peau or "#e8c4a0",
         "couleur_cheveux": config.couleur_cheveux or "#2a2a35",
         "accessoires": _charger_accessoires(config),
+        "updated_at": (
+            config.updated_at.replace(tzinfo=config.updated_at.tzinfo or timezone.utc).isoformat()
+            if config.updated_at else None
+        ),
     }
 
 
@@ -135,6 +152,25 @@ async def obtenir_avatar_de(username: str, db: Session = Depends(get_db)):
     if config is None:
         return {"config": None}
     return {"config": _serialiser(config)}
+
+
+@router.get("/api/avatar/plusieurs")
+async def obtenir_plusieurs_avatars(
+    usernames: list[str] = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+):
+    """Charge en un seul aller-retour les avatars publics nécessaires à une vue."""
+    uniques = list(dict.fromkeys((username or "").strip() for username in usernames if username))
+    if not uniques or len(uniques) > 100:
+        raise HTTPException(status_code=400, detail="La requête doit contenir entre 1 et 100 identifiants.")
+    if any(not re.fullmatch(r"[A-Za-z_]{3,24}", username) for username in uniques):
+        raise HTTPException(status_code=400, detail="Un identifiant de profil est invalide.")
+
+    configs = db.query(AvatarConfig).filter(AvatarConfig.username.in_(uniques)).all()
+    par_username = {config.username: _serialiser(config) for config in configs}
+    return {
+        "avatars": {username: par_username.get(username) for username in uniques}
+    }
 
 
 @router.post("/api/avatar")
@@ -195,6 +231,7 @@ async def enregistrer_avatar(data: AvatarUpdate, db: Session = Depends(get_db)):
     config.couleur_cheveux = data.couleur_cheveux
     if accessoires_a_enregistrer is not None:
         config.accessoires_json = json.dumps(accessoires_a_enregistrer, ensure_ascii=False, separators=(",", ":"))
+    config.updated_at = _revision_avatar_suivante(config.updated_at)
     db.commit()
 
     return {"success": True, "config": _serialiser(config)}
