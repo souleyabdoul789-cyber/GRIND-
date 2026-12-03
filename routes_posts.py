@@ -331,14 +331,34 @@ async def creer_post(data: PostCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/api/posts")
-async def lister_posts(categorie: str | None = None, session_token: str | None = None, db: Session = Depends(get_db)):
+async def lister_posts(
+    categorie: str | None = None,
+    session_token: str | None = None,
+    limit: int | None = None,
+    before_id: int | None = None,
+    db: Session = Depends(get_db),
+):
     query = db.query(Post)
     if categorie:
         if categorie not in CATEGORIES_VALIDES:
             raise HTTPException(status_code=400, detail=f"Catégorie invalide, attendu: {CATEGORIES_VALIDES}")
         query = query.filter(Post.categorie == categorie)
 
-    posts = query.order_by(Post.created_at.desc()).all()
+    if limit is not None:
+        if limit < 1 or limit > 100:
+            raise HTTPException(status_code=400, detail="La limite de pagination doit être comprise entre 1 et 100.")
+        if before_id is not None:
+            query = query.filter(Post.id < before_id)
+        lignes = query.order_by(Post.id.desc()).limit(limit + 1).all()
+        has_more = len(lignes) > limit
+        next_before_id = lignes[limit - 1].id if has_more else None
+        posts = lignes[:limit]
+    else:
+        # Contrat historique : les clients plus anciens continuent de recevoir
+        # toutes les publications sans devoir connaître la pagination.
+        posts = query.order_by(Post.created_at.desc(), Post.id.desc()).all()
+        has_more = False
+        next_before_id = None
     # Les publications institutionnelles sont cloisonnées au réseau de l'établissement.
     lecteur = verifier_session(session_token, db, autoriser_proviseur=True) if session_token else None
     if lecteur:
@@ -364,7 +384,7 @@ async def lister_posts(categorie: str | None = None, session_token: str | None =
     posts = [_appliquer_expiration_si_necessaire(p, db) for p in posts]
 
     stats = _statistiques_posts(posts, db, lecteur)
-    return {"posts": [_serialiser(p, db, lecteur=lecteur, stats=stats) for p in posts]}
+    return {"posts": [_serialiser(p, db, lecteur=lecteur, stats=stats) for p in posts], "has_more": has_more, "next_before_id": next_before_id}
 
 
 @router.post("/api/posts/{post_id}/like")
