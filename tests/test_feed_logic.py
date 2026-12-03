@@ -6,10 +6,11 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import routes_posts
+import routes_moderation
 from database import Base
 from models import Post, PostLike, PostCommentaire
 from routes_avatar import _revision_avatar_suivante, _serialiser as serialiser_avatar, obtenir_plusieurs_avatars
-from schemas import LikeToggle
+from schemas import LikeToggle, SessionRequest
 
 
 @pytest.fixture()
@@ -147,3 +148,14 @@ async def test_avatar_batch_lookup_returns_current_configs_and_missing_users(db)
     result = await obtenir_plusieurs_avatars(["student_one", "student_two"], db)
     assert result["avatars"]["student_one"]["accessoires"] == {"sac": "sac_dos"}
     assert result["avatars"]["student_two"] is None
+
+
+@pytest.mark.asyncio
+async def test_admin_preview_passes_database_session_to_actor(db, monkeypatch):
+    monkeypatch.setattr(routes_moderation, "verifier_session", lambda *_args, **_kwargs: "admin")
+    monkeypatch.setattr(routes_moderation, "role_de", lambda *_args, **_kwargs: routes_moderation.ROLE_ADMIN)
+
+    result = await routes_moderation.apercu(SessionRequest(session_token="session"), db)
+
+    assert result["nb_comptes"] == 0
+    assert result["nb_equipe"] == 0
