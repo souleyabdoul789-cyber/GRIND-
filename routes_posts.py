@@ -20,7 +20,8 @@ import re
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func
+from sqlalchemy.exc import IntegrityError
 
 from database import get_db
 from auth_grind import verifier_session
@@ -105,9 +106,49 @@ def _medias_post(post: Post) -> list[dict]:
     return []
 
 
-def _serialiser(post: Post, db: Session) -> dict:
-    nb_likes = db.query(PostLike).filter(PostLike.post_id == post.id).count()
-    nb_commentaires = db.query(PostCommentaire).filter(PostCommentaire.post_id == post.id).count()
+def _statistiques_posts(posts: list[Post], db: Session, lecteur: str | None = None) -> dict:
+    """Charge en lot les compteurs, les likes du lecteur et les catégories de documents."""
+    ids = [post.id for post in posts]
+    resultat = {"likes": {}, "commentaires": {}, "aimes": set(), "document_categories": {}}
+    if not ids:
+        return resultat
+
+    resultat["likes"] = {
+        post_id: int(total)
+        for post_id, total in db.query(PostLike.post_id, func.count(PostLike.id))
+        .filter(PostLike.post_id.in_(ids)).group_by(PostLike.post_id).all()
+    }
+    resultat["commentaires"] = {
+        post_id: int(total)
+        for post_id, total in db.query(PostCommentaire.post_id, func.count(PostCommentaire.id))
+        .filter(PostCommentaire.post_id.in_(ids)).group_by(PostCommentaire.post_id).all()
+    }
+    if lecteur:
+        resultat["aimes"] = {
+            post_id for (post_id,) in db.query(PostLike.post_id)
+            .filter(PostLike.post_id.in_(ids), PostLike.username == lecteur).all()
+        }
+
+    urls = list({post.document_url for post in posts if post.document_url})
+    if urls:
+        resultat["document_categories"] = {
+            document.fichier_url: document.categorie_document
+            for document in db.query(LibraryDocument)
+            .filter(LibraryDocument.fichier_url.in_(urls)).all()
+        }
+    return resultat
+
+
+def _serialiser(post: Post, db: Session, lecteur: str | None = None, stats: dict | None = None) -> dict:
+    """Sérialise une publication, avec statistiques préchargées lorsque disponibles."""
+    stats = stats or {}
+    nb_likes = stats.get("likes", {}).get(post.id)
+    if nb_likes is None:
+        nb_likes = db.query(PostLike).filter(PostLike.post_id == post.id).count()
+    nb_commentaires = stats.get("commentaires", {}).get(post.id)
+    if nb_commentaires is None:
+        nb_commentaires = db.query(PostCommentaire).filter(PostCommentaire.post_id == post.id).count()
+    document_categories = stats.get("document_categories", {})
     resultat = {
         "id": post.id,
         "auteur": post.auteur_username,
@@ -128,13 +169,17 @@ def _serialiser(post: Post, db: Session) -> dict:
         "etablissement_nom": None,
         "logo_etablissement": None,
         "created_at": post.created_at.isoformat() if post.created_at else None,
-        "likes": nb_likes,
-        "commentaires": nb_commentaires,
+        "likes": int(nb_likes),
+        "aime": post.id in stats.get("aimes", set()) if lecteur else False,
+        "commentaires": int(nb_commentaires),
         "auteur_badge": badge_de(db, post.auteur_username),
     }
     if post.document_url:
-        document_library = db.query(LibraryDocument).filter_by(fichier_url=post.document_url).first()
-        resultat["document_categorie"] = document_library.categorie_document if document_library else None
+        if post.document_url in document_categories:
+            resultat["document_categorie"] = document_categories[post.document_url]
+        else:
+            document_library = db.query(LibraryDocument).filter_by(fichier_url=post.document_url).first()
+            resultat["document_categorie"] = document_library.categorie_document if document_library else None
     else:
         resultat["document_categorie"] = None
     if post.etablissement_id:
@@ -282,7 +327,7 @@ async def creer_post(data: PostCreate, db: Session = Depends(get_db)):
     db.commit()
     await envoyer_notifications_push(db, notifications_push)
     db.refresh(post)
-    return {"success": True, "post": _serialiser(post, db)}
+    return {"success": True, "post": _serialiser(post, db, lecteur=username)}
 
 
 @router.get("/api/posts")
@@ -318,14 +363,18 @@ async def lister_posts(categorie: str | None = None, session_token: str | None =
     posts = [p for p in posts if p.auteur_username not in masques]
     posts = [_appliquer_expiration_si_necessaire(p, db) for p in posts]
 
-    return {"posts": [_serialiser(p, db) for p in posts]}
+    stats = _statistiques_posts(posts, db, lecteur)
+    return {"posts": [_serialiser(p, db, lecteur=lecteur, stats=stats) for p in posts]}
 
 
 @router.post("/api/posts/{post_id}/like")
 async def toggler_like(post_id: int, data: LikeToggle, db: Session = Depends(get_db)):
     username = _identite(data.session_token, db)
 
-    post = db.get(Post, post_id)
+    # Verrouiller la publication sérialise les changements concurrents sur
+    # MySQL. La contrainte uq_post_like reste la dernière protection contre
+    # les doubles insertions (notamment avec les anciens clients).
+    post = db.query(Post).filter(Post.id == post_id).with_for_update().first()
     if post is None:
         raise HTTPException(status_code=404, detail="Post introuvable")
     _verifier_acces_post(username, post, db)
@@ -333,19 +382,38 @@ async def toggler_like(post_id: int, data: LikeToggle, db: Session = Depends(get
     existant = db.query(PostLike).filter(
         PostLike.post_id == post_id, PostLike.username == username
     ).first()
+    # Les clients récents transmettent l'état voulu. Les anciennes versions
+    # continuent d'utiliser le comportement toggle historique.
+    cible = bool(data.aime) if data.aime is not None else existant is None
 
-    if existant:
+    if cible and existant is None:
+        db.add(PostLike(post_id=post_id, username=username))
+        if post.auteur_username != username:
+            db.add(NotificationGrind(
+                destinataire_username=post.auteur_username,
+                acteur_username=username,
+                type="like_publication",
+                post_id=post_id,
+                extrait="a aimé ta publication",
+            ))
+        notifications_push = [item for item in db.new if isinstance(item, NotificationGrind)]
+        try:
+            db.commit()
+        except IntegrityError:
+            # Un autre POST a pu créer le même like entre la lecture et l'INSERT.
+            db.rollback()
+            existant = db.query(PostLike).filter_by(post_id=post_id, username=username).first()
+            if existant is None:
+                raise
+            notifications_push = []
+        if notifications_push:
+            await envoyer_notifications_push(db, notifications_push)
+    elif not cible and existant is not None:
         db.delete(existant)
         db.commit()
-        return {"success": True, "like": False}
 
-    db.add(PostLike(post_id=post_id, username=username))
-    if post.auteur_username != username:
-        db.add(NotificationGrind(destinataire_username=post.auteur_username, acteur_username=username, type="like_publication", post_id=post_id, extrait="a aimé ta publication"))
-    notifications_push = [item for item in db.new if isinstance(item, NotificationGrind)]
-    db.commit()
-    await envoyer_notifications_push(db, notifications_push)
-    return {"success": True, "like": True}
+    total = db.query(PostLike).filter_by(post_id=post_id).count()
+    return {"success": True, "like": cible, "likes": total}
 
 
 @router.post("/api/posts/{post_id}/commentaires")
@@ -493,7 +561,7 @@ async def resoudre_post(post_id: int, data: ResoudrePost, db: Session = Depends(
     post.statut = "resolue"
     db.commit()
 
-    return {"success": True, "post": _serialiser(post, db)}
+    return {"success": True, "post": _serialiser(post, db, lecteur=username)}
 
 
 @router.post("/api/posts/{post_id}/expirer")
