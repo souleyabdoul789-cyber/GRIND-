@@ -32,7 +32,7 @@ from models import (Post, PostLike, PostCommentaire, PostCommentaireLike, Profil
                     ClasseDiscussionMessage, NotificationGrind, LibraryPlaylist, LibraryDocument)
 from models_proviseur import ProviseurCandidature, ProviseurAutorisation, Etablissement
 from library_service import obtenir_playlist_globale
-from moderation import badge_de, usernames_sanctionnes, bloques_par
+from moderation import badge_de, usernames_sanctionnes, bloques_par, TOUS_LES_ROLES
 from push_notifications import envoyer_notifications_push
 
 router = APIRouter()
@@ -136,6 +136,38 @@ def _statistiques_posts(posts: list[Post], db: Session, lecteur: str | None = No
             for document in db.query(LibraryDocument)
             .filter(LibraryDocument.fichier_url.in_(urls)).all()
         }
+
+    auteurs = list({post.auteur_username for post in posts})
+    comptes = {
+        compte.username: compte
+        for compte in db.query(CompteGrind).filter(CompteGrind.username.in_(auteurs)).all()
+    } if auteurs else {}
+    proviseurs = {
+        username for (username,) in db.query(ProviseurCandidature.username)
+        .filter(ProviseurCandidature.username.in_(auteurs), ProviseurCandidature.statut == "approuve").all()
+    } if auteurs else set()
+    resultat["badges"] = {}
+    for auteur in auteurs:
+        compte = comptes.get(auteur)
+        if compte is None:
+            resultat["badges"][auteur] = {"role": None, "certifie": False}
+        else:
+            resultat["badges"][auteur] = {
+                "role": compte.role if compte.role in TOUS_LES_ROLES else None,
+                "certifie": bool(compte.certifie),
+                "proviseur": auteur in proviseurs,
+            }
+
+    etablissements = list({post.etablissement_id for post in posts if post.etablissement_id})
+    resultat["etablissement_names"] = {
+        etablissement.id: etablissement.nom
+        for etablissement in db.query(Etablissement).filter(Etablissement.id.in_(etablissements)).all()
+    } if etablissements else {}
+    resultat["proviseur_logos"] = {
+        candidature.username: candidature.logo_url
+        for candidature in db.query(ProviseurCandidature)
+        .filter(ProviseurCandidature.username.in_(auteurs), ProviseurCandidature.statut == "approuve").all()
+    } if auteurs else {}
     return resultat
 
 
@@ -172,7 +204,7 @@ def _serialiser(post: Post, db: Session, lecteur: str | None = None, stats: dict
         "likes": int(nb_likes),
         "aime": post.id in stats.get("aimes", set()) if lecteur else False,
         "commentaires": int(nb_commentaires),
-        "auteur_badge": badge_de(db, post.auteur_username),
+        "auteur_badge": stats.get("badges", {}).get(post.auteur_username) or badge_de(db, post.auteur_username),
     }
     if post.document_url:
         if post.document_url in document_categories:
@@ -183,10 +215,8 @@ def _serialiser(post: Post, db: Session, lecteur: str | None = None, stats: dict
     else:
         resultat["document_categorie"] = None
     if post.etablissement_id:
-        etab = db.get(Etablissement, post.etablissement_id)
-        prov = db.query(ProviseurCandidature).filter_by(username=post.auteur_username, statut="approuve").first()
-        resultat["etablissement_nom"] = etab.nom if etab else None
-        resultat["logo_etablissement"] = prov.logo_url if prov else None
+        resultat["etablissement_nom"] = stats.get("etablissement_names", {}).get(post.etablissement_id)
+        resultat["logo_etablissement"] = stats.get("proviseur_logos", {}).get(post.auteur_username)
     return resultat
 
 
