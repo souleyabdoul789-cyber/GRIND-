@@ -96,6 +96,25 @@ async def test_like_endpoint_is_idempotent_for_explicit_state(db, monkeypatch):
     assert db.query(PostLike).filter_by(post_id=post.id, username="bob").count() == 0
 
 
+@pytest.mark.asyncio
+async def test_feed_cursor_pagination_keeps_older_posts_reachable(db):
+    creer_post(db, "first")
+    creer_post(db, "second")
+    creer_post(db, "third")
+
+    first_page = await routes_posts.lister_posts(None, None, limit=2, db=db)
+    assert len(first_page["posts"]) == 2
+    assert first_page["has_more"] is True
+    assert first_page["next_before_id"] is not None
+
+    second_page = await routes_posts.lister_posts(
+        None, None, limit=2, before_id=first_page["next_before_id"], db=db
+    )
+    assert len(second_page["posts"]) == 1
+    assert second_page["has_more"] is False
+    assert first_page["posts"][0]["id"] > second_page["posts"][0]["id"]
+
+
 def test_avatar_serializer_exposes_revision_and_accessories():
     from models import AvatarConfig
 
